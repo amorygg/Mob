@@ -1,0 +1,180 @@
+{
+  "id": "zombie",
+  "name": "Zombie",
+  "nameId": "Zombi",
+  "type": "hostile",
+  "category": "undead",
+  "dimension": "overworld",
+  "biomes": ["Plains", "Forest", "Desert (Surface at Night)", "Dark Caves", "Villages"],
+  "stats": {
+    "health": 20,
+    "armor": 2,
+    "speed": 0.23,
+    "eyeHeight": 1.62,
+    "height": 1.95,
+    "attackDamage": 3,
+    "detectionRange": 40
+  },
+  "drops": [
+    { "item": "Rotten Flesh", "chance": "0-2 (common)" },
+    { "item": "Iron Ingot", "chance": "Rare (0.83%)" },
+    { "item": "Carrot", "chance": "Rare (0.83%)" },
+    { "item": "Potato", "chance": "Rare (0.83%)" }
+  ],
+  "funFacts": [
+    {
+      "id": "sunlight-burn",
+      "title": "Sunlight Burns!",
+      "titleId": "Terbakar Sinar Matahari!",
+      "text": "Unshaded zombies catch fire in direct daylight unless they stand in water, under a roof/tree shade, or wear a helmet.",
+      "textId": "Zombi tanpa perlindungan akan terbakar di bawah sinar matahari langsung, kecuali berada di air, di bawah bayangan pohon/atap, atau memakai helm.",
+      "unlockHint": "Toggle Day mode on the landing page or ignite a Zombie in sunlight.",
+      "unlockHintId": "Ubah ke mode Siang di halaman utama atau bakar Zombi di bawah matahari."
+    },
+    {
+      "id": "detection-40",
+      "title": "40-Block Aggro Sense",
+      "titleId": "Jarak Deteksi 40 Blok",
+      "text": "Zombies can detect a player from up to 40 blocks away — much farther than most hostile Overworld mobs (which detect at 16 blocks).",
+      "textId": "Zombi bisa mendeteksi pemain hingga jarak 40 blok — jauh lebih jauh dari kebanyakan mob musuh Overworld lain (16 blok).",
+      "unlockHint": "Enable Zombie Senses View (V) in POV or Meet mode.",
+      "unlockHintId": "Aktifkan tampilan Indera Zombi (V) di mode POV atau Meet."
+    },
+    {
+      "id": "door-breaker",
+      "title": "Wooden Door Breaker",
+      "titleId": "Penghancur Pintu Kayu",
+      "text": "Zombies hammer on closed wooden doors and can break them down on Hard difficulty. Iron doors stop them completely!",
+      "textId": "Zombi akan menggedor pintu kayu tertutup dan bisa menghancurkannya di tingkat Hard. Pintu besi benar-benar menghentikan mereka!",
+      "unlockHint": "Smash open the wooden cottage door in Zombie POV mode.",
+      "unlockHintId": "Hancurkan pintu kayu rumah di mode POV Zombi."
+    },
+    {
+      "id": "horde-call",
+      "title": "Horde Alert Call",
+      "titleId": "Panggilan Gerombolan",
+      "text": "Damaging a zombie alerts nearby zombies to swarm the attacker, and zombies can even spawn reinforcements when attacked.",
+      "textId": "Menyerang satu zombi bisa memicu zombi lain di sekitar ikut mengejar, bahkan memanggil bala bantuan.",
+      "unlockHint": "Use Horde Groan (F) in POV mode or strike a Zombie with a sword.",
+      "unlockHintId": "Gunakan Geraman Gerombolan (F) di mode POV atau serang Zombi dengan pedang."
+    },
+    {
+      "id": "undead-potions",
+      "title": "Reverse Potion Effects",
+      "titleId": "Efek Ramuan Terbalik",
+      "text": "As undead mobs, Zombies take damage from Instant Health potions, heal from Instant Damage, and are immune to Poison and Regeneration.",
+      "textId": "Sebagai mob undead, Zombi justru terluka oleh ramuan Instant Health, sembuh oleh Instant Damage, dan kebal terhadap Poison.",
+      "unlockHint": "Answer a question correctly in the Zombie Quiz.",
+      "unlockHintId": "Jawab pertanyaan dengan benar di Kuis Zombi."
+    },
+    {
+      "id": "zombie-cure",
+      "title": "Curable with Golden Apple",
+      "titleId": "Bisa Disembuhkan dengan Apel Emas",
+      "text": "A Zombie Villager hit by a Splash Potion of Weakness and fed a Golden Apple cures back into a friendly Villager with big trade discounts!",
+      "textId": "Zombie Villager yang terkena Splash Potion of Weakness lalu diberi Golden Apple akan sembuh menjadi Villager ramah dengan diskon besar!",
+      "unlockHint": "Use the Cure Kit (Slot 3) on a Zombie in Meet mode.",
+      "unlockHintId": "Gunakan Paket Penyembuh (Slot 3) pada Zombi di mode Meet."
+    }
+  ],
+  "pov": {
+    "visionFilter": "zombie-night-tint",
+    "abilities": ["shade-sneak", "door-bash", "horde-groan"],
+    "weaknesses": ["direct-sunlight", "iron-doors", "slow-speed"],
+    "mission": "Stay in the shadows during dawn, bash down the wooden cottage door, and tag the Villager before sunrise burns you!",
+    "missionId": "Tetap berada di tempat teduh saat fajar, dobrak pintu kayu rumah, dan kejar Villager sebelum matahari membakarmu!",
+    "controlsHint": "WASD Move · Mouse Look · Space Jump · E Bash Door / Tag · F Horde Groan · V Zombie Senses"
+  },
+  "meet": {
+    "interactions": ["sword-knockback", "sunlight-switch", "cure-kit", "place-door", "rotten-flesh"],
+    "behaviour": "chase-and-burn-in-sun",
+    "tameable": false
+  },
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "How far away can a Zombie detect a player compared to most hostile mobs?",
+      "questionId": "Seberapa jauh Zombi dapat mendeteksi pemain dibanding mob musuh biasa?",
+      "options": ["16 blocks", "24 blocks", "40 blocks", "64 blocks"],
+      "optionsId": ["16 blok", "24 blok", "40 blok", "64 blok"],
+      "answerIndex": 2,
+      "factId": "detection-40",
+      "explanation": "Zombies have a massive 40-block detection range, more than double the typical 16-block hostile mob range!",
+      "explanationId": "Zombi punya jarak deteksi hingga 40 blok, lebih dari dua kali lipat mob musuh biasa (16 blok)!"
+    },
+    {
+      "id": "q2",
+      "question": "What happens if you throw a Splash Potion of Instant Health at a Zombie?",
+      "questionId": "Apa yang terjadi jika kamu melempar Splash Potion of Instant Health ke Zombi?",
+      "options": [
+        "It heals the Zombie to full HP",
+        "It damages the Zombie because it is undead",
+        "It turns the Zombie into a Villager",
+        "It makes the Zombie immune to sunlight"
+      ],
+      "optionsId": [
+        "Menyembuhkan Zombi sampai penuh",
+        "Melukai Zombi karena termasuk mob undead",
+        "Mengubah Zombi menjadi Villager",
+        "Membuat Zombi kebal sinar matahari"
+      ],
+      "answerIndex": 1,
+      "factId": "undead-potions",
+      "explanation": "Undead mobs have reversed healing/harming effects: Instant Health hurts them, Instant Damage heals them!",
+      "explanationId": "Mob undead memiliki efek terbalik: Instant Health melukai mereka, sedangkan Instant Damage menyembuhkan!"
+    },
+    {
+      "id": "q3",
+      "question": "Which combination cures a Zombie Villager back into a Villager?",
+      "questionId": "Kombinasi apa yang menyembuhkan Zombie Villager kembali menjadi Villager?",
+      "options": [
+        "Water Bucket + Bread",
+        "Splash Potion of Weakness + Golden Apple",
+        "Fire Resistance + Emerald",
+        "Milk Bucket + Enchanted Book"
+      ],
+      "optionsId": [
+        "Ember Air + Roti",
+        "Splash Potion of Weakness + Golden Apple",
+        "Fire Resistance + Emerald",
+        "Ember Susu + Buku Sihir"
+      ],
+      "answerIndex": 1,
+      "factId": "zombie-cure",
+      "explanation": "Weakness + Golden Apple starts the curing shake, turning them back into a grateful Villager!",
+      "explanationId": "Weakness + Golden Apple memulai proses penyembuhan hingga kembali menjadi Villager!"
+    },
+    {
+      "id": "q4",
+      "question": "Why might a Zombie survive walking in broad daylight without burning?",
+      "questionId": "Mengapa Zombi bisa bertahan berjalan di siang hari tanpa terbakar?",
+      "options": [
+        "It is wearing a helmet or standing in water/shade",
+        "Zombies only burn in the Nether",
+        "It ate Rotten Flesh",
+        "Zombies never burn in plains biomes"
+      ],
+      "optionsId": [
+        "Ia memakai helm atau berada di air/tempat teduh",
+        "Zombi hanya terbakar di Nether",
+        "Ia memakan Rotten Flesh",
+        "Zombi tidak pernah terbakar di bioma plains"
+      ],
+      "answerIndex": 0,
+      "factId": "sunlight-burn",
+      "explanation": "Helmets absorb sunlight damage (losing durability), and shade or water completely prevents burning.",
+      "explanationId": "Helm menyerap kerusakan matahari (mengurangi durabilitas), dan tempat teduh atau air mencegah terbakar."
+    },
+    {
+      "id": "q5",
+      "question": "Which door can a Zombie NEVER break down, even on Hard difficulty?",
+      "questionId": "Pintu mana yang TIDAK PERNAH bisa didobrak Zombi, bahkan di tingkat Hard?",
+      "options": ["Oak Door", "Spruce Door", "Birch Door", "Iron Door"],
+      "optionsId": ["Pintu Oak", "Pintu Spruce", "Pintu Birch", "Pintu Besi (Iron Door)"],
+      "answerIndex": 3,
+      "factId": "door-breaker",
+      "explanation": "Zombies can only break wooden doors on Hard difficulty — Iron Doors are completely zombie-proof!",
+      "explanationId": "Zombi hanya bisa mendobrak pintu kayu di mode Hard — Pintu Besi benar-benar tahan zombi!"
+    }
+  ]
+}

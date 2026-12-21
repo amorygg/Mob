@@ -1,0 +1,49 @@
+{
+  "nav": {
+    "home": "Home",
+    "mobBook": "Mob Book",
+    "pov": "Become Zombie",
+    "meet": "Meet Zombie",
+    "quiz": "Quiz & Mobdle",
+    "about": "About"
+  },
+  "hero": {
+    "badge": "ZOMBIE EDITION · V0.1",
+    "title": "PSST... SOMETHING IS PEEKING.",
+    "subtitle": "Pick a blocky mob. Play from its first-person eyes, or face it in a 3D voxel arena — and unlock real mob facts as you play.",
+    "ctaPov": "Become the Zombie",
+    "ctaMeet": "Meet the Zombie",
+    "ctaBook": "Open Mob Book",
+    "peekHintNight": "Move your mouse — he's watching you! Click him to poke, or flip to DAY to test sunlight.",
+    "peekHintDay": "HISSSS! Sunlight burns! Flip back to NIGHT and he'll creep right back up.",
+    "toggleSun": "Switch to Day",
+    "toggleNight": "Switch to Night",
+    "pokeBtn": "Poke Zombie"
+  },
+  "modes": {
+    "heading": "CHOOSE YOUR MODE",
+    "povTitle": "Become the Mob (POV)",
+    "povDesc": "First-person Zombie eyes & outstretched arms. Stick to tree shadows during dawn, bash the wooden door, and tag the Villager!",
+    "meetTitle": "Meet the Mob (Player)",
+    "meetDesc": "Enter the 32×32 village arena with a 5-slot hotbar: swing your sword, flip sunrise, build doors, or cure a Zombie!",
+    "bookTitle": "Zombie Mob Book",
+    "bookDesc": "Rotate the original 3D Zombie model, inspect stats & drops, toggle Zombie Senses, and track your Mob Dex.",
+    "quizTitle": "Quiz & Mini Mobdle",
+    "quizDesc": "Guess today's mob from blurry silhouette & clues, then ace the 5-question Zombie challenge and share your emoji card!"
+  },
+  "dex": {
+    "title": "ZOMBIE MOB DEX",
+    "unlocked": "Facts Unlocked",
+    "locked": "LOCKED — Play to discover!",
+    "peekReveal": "Spoil Fact"
+  },
+  "roadmap": {
+    "title": "NEXT MOBS COMING TO MOB.MY.ID",
+    "playable": "PLAYABLE NOW",
+    "soon": "COMING SOON"
+  },
+  "footer": {
+    "disclaimer": "NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.",
+    "tagline": "Original procedural pixel art, 3D voxel geometry & Web Audio SFX built for mob.my.id."
+  }
+}

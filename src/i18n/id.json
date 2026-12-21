@@ -1,0 +1,49 @@
+{
+  "nav": {
+    "home": "Beranda",
+    "mobBook": "Buku Mob",
+    "pov": "Jadi Zombi",
+    "meet": "Temui Zombi",
+    "quiz": "Kuis & Mobdle",
+    "about": "Tentang"
+  },
+  "hero": {
+    "badge": "EDISI ZOMBI · V0.1",
+    "title": "PSST... ADA YANG MENGINTIP.",
+    "subtitle": "Pilih mob bergaya blok. Mainkan dari sudut pandang matanya, atau hadapi langsung di arena 3D voxel — sambil membuka fakta seru!",
+    "ctaPov": "Jadi Zombi (POV)",
+    "ctaMeet": "Temui Zombi",
+    "ctaBook": "Buka Buku Mob",
+    "peekHintNight": "Gerakkan kursor — dia mengawasimu! Klik untuk menyenggol, atau ubah ke SIANG untuk menguji matahari.",
+    "peekHintDay": "HISSSS! Matahari membakar! Ubah lagi ke MALAM agar dia muncul mengintip lagi.",
+    "toggleSun": "Ubah ke Siang",
+    "toggleNight": "Ubah ke Malam",
+    "pokeBtn": "Colek Zombi"
+  },
+  "modes": {
+    "heading": "PILIH MODE MAIN",
+    "povTitle": "Jadi Mob (POV)",
+    "povDesc": "Sudut pandang orang pertama Zombi lengkap dengan tangan terulur. Berlindung di bayangan pohon saat fajar, dobrak pintu kayu, kejar Villager!",
+    "meetTitle": "Temui Mob (Pemain)",
+    "meetDesc": "Masuk arena desa 32×32 dengan hotbar 5 slot: tebas pedang, nyalakan matahari, pasang pintu, atau sembuhkan Zombi!",
+    "bookTitle": "Buku Mob Zombi",
+    "bookDesc": "Putar model 3D Zombi orisinal, lihat statistik & drop, aktifkan Indera Zombi, dan lengkapi Mob Dex kamu.",
+    "quizTitle": "Kuis & Mini Mobdle",
+    "quizDesc": "Tebak mob dari siluet buram & petunjuk, lalu taklukkan 5 pertanyaan kuis Zombi dan bagikan skor emojimu!"
+  },
+  "dex": {
+    "title": "MOB DEX ZOMBI",
+    "unlocked": "Fakta Terbuka",
+    "locked": "TERKUNCI — Main untuk membuka!",
+    "peekReveal": "Intip Fakta"
+  },
+  "roadmap": {
+    "title": "MOB BERIKUTNYA DI MOB.MY.ID",
+    "playable": "BISA DIMAINKAN",
+    "soon": "SEGERA HADIR"
+  },
+  "footer": {
+    "disclaimer": "BUKAN PRODUK RESMI MINECRAFT. TIDAK DISETUJUI OLEH ATAU BERAFILIASI DENGAN MOJANG ATAU MICROSOFT.",
+    "tagline": "Seni piksel prosedural orisinal, geometri 3D voxel & efek suara Web Audio dibuat khusus untuk mob.my.id."
+  }
+}

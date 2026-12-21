@@ -1,0 +1,192 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-pixel-title: 'Press Start 2P', monospace;
+    --font-pixel-ui: 'Silkscreen', monospace;
+    --font-pixel-body: 'VT323', monospace;
+  }
+
+  * {
+    image-rendering: pixelated;
+  }
+
+  body {
+    font-family: var(--font-pixel-body);
+    font-size: 20px;
+    line-height: 1.35;
+    background-color: #0d130e;
+    color: #e6f2e2;
+    overflow-x: hidden;
+  }
+}
+
+.font-pixel-title {
+  font-family: var(--font-pixel-title);
+  letter-spacing: 0.02em;
+}
+
+.font-pixel-ui {
+  font-family: var(--font-pixel-ui);
+}
+
+.font-pixel-body {
+  font-family: var(--font-pixel-body);
+}
+
+/* Chunky Minecraft-inspired bevelled panels and buttons */
+.mc-panel {
+  background: #1c241e;
+  border: 3px solid #0a0f0b;
+  box-shadow:
+    inset 3px 3px 0 #314234,
+    inset -3px -3px 0 #101611,
+    0 6px 0 rgba(0, 0, 0, 0.45);
+}
+
+.mc-panel-stone {
+  background: #2c2f2d;
+  border: 3px solid #111312;
+  box-shadow:
+    inset 3px 3px 0 #484d4a,
+    inset -3px -3px 0 #1b1d1c,
+    0 6px 0 rgba(0, 0, 0, 0.45);
+}
+
+.mc-panel-day {
+  background: #233326;
+  border: 3px solid #101811;
+  box-shadow:
+    inset 3px 3px 0 #446649,
+    inset -3px -3px 0 #152117,
+    0 6px 0 rgba(0, 0, 0, 0.35);
+}
+
+.mc-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-family: var(--font-pixel-ui);
+  font-weight: 700;
+  border: 3px solid #090d0a;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.65);
+  transition: transform 80ms steps(2), filter 80ms ease;
+  cursor: pointer;
+  user-select: none;
+}
+
+.mc-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+  transform: translateY(-2px);
+}
+
+.mc-btn:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.mc-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mc-btn-green {
+  background: #3f8a2e;
+  color: #f4ffef;
+  box-shadow:
+    inset 3px 3px 0 #66b850,
+    inset -3px -3px 0 #235419,
+    0 4px 0 #090d0a;
+}
+
+.mc-btn-amber {
+  background: #b8731b;
+  color: #fff9eb;
+  box-shadow:
+    inset 3px 3px 0 #e0a043,
+    inset -3px -3px 0 #70430b,
+    0 4px 0 #090d0a;
+}
+
+.mc-btn-stone {
+  background: #4f5451;
+  color: #f1f5f2;
+  box-shadow:
+    inset 3px 3px 0 #757c78,
+    inset -3px -3px 0 #2d302e,
+    0 4px 0 #090d0a;
+}
+
+.mc-btn-danger {
+  background: #a83232;
+  color: #fff2f2;
+  box-shadow:
+    inset 3px 3px 0 #d45b5b,
+    inset -3px -3px 0 #631919,
+    0 4px 0 #090d0a;
+}
+
+.mc-slot {
+  background: #272c28;
+  border: 3px solid #0d100e;
+  box-shadow:
+    inset 3px 3px 0 #151916,
+    inset -3px -3px 0 #444d46;
+}
+
+.mc-slot-active {
+  background: #374a38;
+  border: 3px solid #a9ff70;
+  box-shadow:
+    inset 2px 2px 0 #5b7a5d,
+    inset -2px -2px 0 #1c291d,
+    0 0 12px rgba(132, 255, 86, 0.35);
+}
+
+.pixel-shadow {
+  text-shadow: 3px 3px 0 #080d09;
+}
+
+.pixel-shadow-sm {
+  text-shadow: 2px 2px 0 #080d09;
+}
+
+/* Subtle blocky grass-grid background */
+.voxel-bg-night {
+  background-color: #0d130e;
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(74, 156, 56, 0.14), transparent 45%),
+    radial-gradient(circle at 80% 10%, rgba(49, 88, 128, 0.15), transparent 40%),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+.voxel-bg-day {
+  background-color: #1c2d36;
+  background-image:
+    radial-gradient(circle at 80% 10%, rgba(255, 214, 102, 0.22), transparent 40%),
+    radial-gradient(circle at 18% 25%, rgba(102, 184, 80, 0.14), transparent 45%),
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3s steps(6) infinite;
+}
+
+@keyframes fireFlicker {
+  0%, 100% { opacity: 0.9; transform: scaleY(1); }
+  50% { opacity: 1; transform: scaleY(1.08); }
+}
+
+.animate-fire {
+  animation: fireFlicker 0.25s steps(2) infinite;
+}
