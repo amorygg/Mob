@@ -51,12 +51,13 @@ export function HomePage() {
   const scrollProgressRef = useRef(0);
   const pokeTriggerRef = useRef(0);
   const lastPeekEdgeRef = useRef<string>('right');
-  const jumpscareFiredRef = useRef(false);
+  const jumpscareActiveRef = useRef(false);
+  const jumpscareStartTimeRef = useRef(0);
+  const attackedTimeoutRef = useRef<number | null>(null);
 
   const [scrollPct, setScrollPct] = useState(0);
   const [attacked, setAttacked] = useState(false);
-  const [scareFlash, setScareFlash] = useState(false);
-  const [peekBadge, setPeekBadge] = useState<'right' | 'top' | 'left' | 'none' | 'scare'>('right');
+  const [scareShock, setScareShock] = useState(false);
 
   useEffect(() => {
     const onScroll = () => {
@@ -65,7 +66,7 @@ export function HomePage() {
       scrollProgressRef.current = p;
       setScrollPct(p);
 
-      // Track active peek edge for subtle rustle sound & badge
+      // Subtle rustle when Zombie relocates to a new stalking edge
       let edge: 'right' | 'top' | 'left' | 'none' | 'scare' = 'none';
       if (p < 0.19) edge = 'right';
       else if (p >= 0.23 && p <= 0.45) edge = 'top';
@@ -77,32 +78,49 @@ export function HomePage() {
           soundEngine.playPeekRustle();
         }
         lastPeekEdgeRef.current = edge;
-        setPeekBadge(edge);
       }
 
-      // Trigger full Jumpscare SFX + crimson shake when hitting bottom threshold
-      if (p >= 0.88 && !jumpscareFiredRef.current) {
-        jumpscareFiredRef.current = true;
+      // Trigger FULL 1.35s DRAMATIC JUMPSCARE FIRST -> THEN reveal the red "ATTACKED" screen!
+      if (p >= 0.88 && !jumpscareActiveRef.current) {
+        jumpscareActiveRef.current = true;
+        jumpscareStartTimeRef.current = performance.now();
         soundEngine.playJumpscare();
-        setScareFlash(true);
-        setTimeout(() => setScareFlash(false), 550);
-        unlockAchievement(
-          'dungeon-jumpscare',
-          lang === 'id' ? 'Korban Jumpscare Dungeon!' : 'Jumpscared in the Dark',
-          lang === 'id'
-            ? 'Kamu menggulir sampai dasar dan disergap Zombi!'
-            : 'You scrolled all the way to the bottom and survived the Zombie jumpscare!'
-        );
-      } else if (p < 0.72) {
-        jumpscareFiredRef.current = false;
-      }
+        setScareShock(true);
 
-      setAttacked(p >= 0.93);
+        if (attackedTimeoutRef.current) window.clearTimeout(attackedTimeoutRef.current);
+        // Second terrifying roar mid-jumpscare!
+        window.setTimeout(() => {
+          if (jumpscareActiveRef.current) soundEngine.playZombieGroan(0.62);
+        }, 420);
+
+        // Hold pure fullscreen Zombie jumpscare for 1.35s BEFORE showing red attacked panel!
+        attackedTimeoutRef.current = window.setTimeout(() => {
+          setScareShock(false);
+          if (jumpscareActiveRef.current) {
+            setAttacked(true);
+            unlockAchievement(
+              'dungeon-jumpscare',
+              lang === 'id' ? 'Korban Jumpscare Dungeon!' : 'Jumpscared in the Dark',
+              lang === 'id'
+                ? 'Kamu menggulir sampai dasar dan disergap Zombi!'
+                : 'You scrolled all the way to the bottom and survived the Zombie jumpscare!'
+            );
+          }
+        }, 1350);
+      } else if (p < 0.72 && jumpscareActiveRef.current) {
+        jumpscareActiveRef.current = false;
+        if (attackedTimeoutRef.current) window.clearTimeout(attackedTimeoutRef.current);
+        setScareShock(false);
+        setAttacked(false);
+      }
     };
 
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (attackedTimeoutRef.current) window.clearTimeout(attackedTimeoutRef.current);
+    };
   }, [lang, unlockAchievement]);
 
   const handleToggleDay = () => {
@@ -127,7 +145,7 @@ export function HomePage() {
   return (
     <div
       className={`relative min-h-screen text-[#edf2f8] ${
-        scareFlash ? 'animate-jumpscare-shake' : ''
+        scareShock ? 'animate-jumpscare-shake' : ''
       }`}
     >
       {/* LAYER 0: Fixed 3D Minecraft Dungeons Moody Fantasy Ruins & Embers */}
@@ -138,17 +156,24 @@ export function HomePage() {
         scrollProgressRef={scrollProgressRef}
         isDay={heroTimeOfDay === 'day'}
         pokeTriggerRef={pokeTriggerRef}
+        jumpscareActiveRef={jumpscareActiveRef}
+        jumpscareStartTimeRef={jumpscareStartTimeRef}
       />
 
-      {/* Crimson flash & dread vignette overlay */}
+      {/* Dramatic strobe impact shock flash during the 1.35s pure jumpscare beat! */}
+      {scareShock && (
+        <div className="fixed inset-0 z-[35] pointer-events-none animate-shock-flash" />
+      )}
+
+      {/* Subtle darkness / dread vignette overlay */}
       <div
         className="fixed inset-0 z-20 pointer-events-none transition-opacity duration-300"
         style={{
-          background: scareFlash
-            ? 'radial-gradient(circle, rgba(210, 20, 20, 0.55) 10%, rgba(110, 4, 4, 0.92) 100%)'
+          background: scareShock
+            ? 'radial-gradient(circle, rgba(0, 0, 0, 0.08) 18%, rgba(145, 5, 5, 0.88) 100%)'
             : scrollPct > 0.78
-              ? `radial-gradient(circle, rgba(12, 6, 18, 0.25) 25%, rgba(70, 5, 10, ${Math.min(
-                  0.85,
+              ? `radial-gradient(circle, rgba(8, 6, 14, 0.22) 25%, rgba(65, 5, 10, ${Math.min(
+                  0.82,
                   (scrollPct - 0.78) * 4.5
                 )}) 100%)`
               : 'radial-gradient(circle, transparent 52%, rgba(5, 6, 14, 0.72) 100%)',
@@ -225,19 +250,8 @@ export function HomePage() {
         </div>
       </header>
 
-      {/* Subtle corner motion tracker pill (hints where the Zombie is lurking!) */}
-      {!attacked && peekBadge !== 'none' && (
-        <div className="fixed bottom-4 left-4 z-40 hidden sm:flex items-center gap-2 px-3 py-1.5 bg-[#0b0d19]/85 border border-[#9dff4d]/40 text-xs font-pixel-ui text-[#b8ff7a] backdrop-blur">
-          <span className="w-2 h-2 rounded-full bg-[#9dff4d] animate-ping" />
-          {peekBadge === 'right' && (lang === 'id' ? 'Sesuatu mengintip di KANAN...' : 'Movement on your RIGHT...')}
-          {peekBadge === 'top' && (lang === 'id' ? 'Lihat ke ATAS...' : 'Look UP at the ceiling...')}
-          {peekBadge === 'left' && (lang === 'id' ? 'Ia pindah ke KIRI...' : 'Now creeping from the LEFT...')}
-          {peekBadge === 'scare' && (lang === 'id' ? 'DI BELAKANGMU!!' : 'RIGHT IN FRONT OF YOU!!')}
-        </div>
-      )}
-
       {/* ===================================================================== */}
-      {/* EDITORIAL LANDING CONTENT (Scrolls cleanly between 3D Backdrop & Edge Zombie) */}
+      {/* EDITORIAL LANDING CONTENT (Pure "What is a Mob?" Codex while Zombie silently stalks!) */}
       {/* ===================================================================== */}
       <main className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6">
         {/* SECTION 1: HERO — WHAT IS A MOB? (Zombie peeks from RIGHT edge!) */}
@@ -272,8 +286,8 @@ export function HomePage() {
 
             <p className="text-sm sm:text-base text-[#98a8c7]">
               {lang === 'id'
-                ? 'Di mob.my.id, kamu tidak hanya membaca tentang mereka — kamu bisa masuk ke sudut pandang mata mereka, atau menghadapi mereka langsung di arena 3D. (Psst… perhatikan pinggir layar saat kamu scroll.)'
-                : 'On mob.my.id, you don’t just read about them — you step behind their eyes in 3D POV or face them head-on. (Psst… keep an eye on the screen edges as you scroll.)'}
+                ? 'Di mob.my.id, kamu bisa membaca cara kerja mereka, lalu masuk langsung ke sudut pandang mata mereka dalam mode 3D POV atau menghadapi mereka di arena.'
+                : 'On mob.my.id, explore how blocky creatures think and survive — then step behind their eyes in 3D POV or meet them head-on in a voxel arena.'}
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -489,15 +503,15 @@ export function HomePage() {
           <div className="dungeons-card border-[#ff5959]/45 p-6 text-center space-y-3">
             <div className="inline-flex items-center gap-2 text-[#ff7b7b] font-pixel-ui text-xs">
               <AlertTriangle className="w-4 h-4 animate-pulse" />
-              {lang === 'id' ? 'PERINGATAN · OBOR MULAI PADAM' : 'WARNING · THE TORCHES ARE FLICKERING'}
+              {lang === 'id' ? 'ZONA GELAP · LEVEL CAHAYA 0' : 'DARK ZONE · LIGHT LEVEL 0'}
             </div>
             <p className="text-base sm:text-lg text-[#e8d2d2]">
               {lang === 'id'
-                ? 'Zombi yang tadi mengintip di kanan, atas, dan kiri sudah tidak terlihat lagi… Jangan scroll lebih jauh ke bawah.'
-                : 'The Zombie that was peeking from the right, ceiling, and left has vanished… Whatever you do, don’t scroll any deeper.'}
+                ? 'Obor di koridor ini baru saja padam. Di level cahaya 0, mob musuh muncul tepat di depanmu…'
+                : 'The torches ahead just went out. At Light Level 0, hostile mobs spawn right in the dark…'}
             </p>
             <div className="text-xs font-pixel-ui text-[#ff9494] animate-bounce pt-1">
-              ↓ Keep scrolling if you dare ↓
+              ↓ Enter the dark ↓
             </div>
           </div>
         </section>
