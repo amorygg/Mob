@@ -115,29 +115,22 @@ export function createSkeletonRig(scale = 1, variant: SkeletonVariant = 'normal'
     head.add(m1Stem, m1Cap, m2Stem, m2Cap);
   }
 
-  // Variant glowing eyes
-  const eyeCol =
-    variant === 'wither'
-      ? 0xcbd5e1
-      : variant === 'stray'
-        ? 0x7dd3fc
-        : variant === 'bogged'
-          ? 0xa3e635
-          : 0xa6f4ff;
-  const pupilMat = new THREE.MeshBasicMaterial({ color: eyeCol });
-  const pupilGeo = new THREE.BoxGeometry(0.055, 0.055, 0.02);
-  const lp = new THREE.Mesh(pupilGeo, pupilMat);
-  lp.position.set(-0.125, 0.26, 0.255);
-  const rp = new THREE.Mesh(pupilGeo, pupilMat);
-  rp.position.set(0.125, 0.26, 0.255);
-  head.add(lp, rp);
+  // Variant eyes: real Minecraft Skeleton has hollow dark sockets (no cyan dots!),
+  // while Stray has icy glowing pale eyes and Bogged has mossy green eyes!
+  if (variant === 'stray' || variant === 'bogged') {
+    const eyeCol = variant === 'stray' ? 0xdbeafe : 0xa3e635;
+    const pupilMat = new THREE.MeshBasicMaterial({ color: eyeCol });
+    const pupilGeo = new THREE.BoxGeometry(0.08, 0.05, 0.02);
+    const lp = new THREE.Mesh(pupilGeo, pupilMat);
+    lp.position.set(-0.125, 0.255, 0.254);
+    const rp = new THREE.Mesh(pupilGeo, pupilMat);
+    rp.position.set(0.125, 0.255, 0.254);
+    head.add(lp, rp);
+  }
 
-  // Hinged bony jaw
+  // Subtle internal jaw group (kept clean inside skull silhouette for real Minecraft 8x8x8 head!)
   const jaw = new THREE.Group();
-  jaw.position.set(0, 0.07, 0.14);
-  const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.14), boneMat);
-  jawMesh.position.set(0, -0.02, 0.05);
-  jaw.add(jawMesh);
+  jaw.position.set(0, 0.05, 0.08);
   head.add(jaw);
 
   // Slender bony arms (Shoulder -> Upper Bone -> Elbow -> Forearm Bone)
@@ -161,34 +154,90 @@ export function createSkeletonRig(scale = 1, variant: SkeletonVariant = 'normal'
   const rightArmRig = makeBonyArm(0.31);
   spine.add(leftArmRig.shoulder, rightArmRig.shoulder);
 
-  // Weapon in right forearm: Stone Sword for Wither Skeleton, Sculpted Bow for Skeleton / Stray / Bogged!
+  // Weapon held properly in right hand!
+  // Because shoulder rotates -90° around X when aiming forward, rotating bowGroup +90° around X
+  // aligns local +Y straight UP (vertical Bow!) and local +Z straight FORWARD (Arrow aiming at target!).
   const bowGroup = new THREE.Group();
-  bowGroup.position.set(0, -0.32, 0.12);
+  bowGroup.position.set(0, -0.34, 0.04);
+  bowGroup.rotation.x = Math.PI * 0.5;
   const woodMat = new THREE.MeshLambertMaterial({ color: 0x7a5230 });
+  const woodDarkMat = new THREE.MeshLambertMaterial({ color: 0x4d321c });
+
   if (variant === 'wither') {
-    const stoneBladeMat = new THREE.MeshLambertMaterial({ color: 0x6f7580 });
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.06), stoneBladeMat);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.78), stoneBladeMat);
-    blade.position.z = 0.42;
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.2), woodMat);
-    grip.position.z = -0.12;
-    bowGroup.add(guard, blade, grip);
+    // Classic Minecraft Stone Sword held forward & angled upright!
+    const stoneBladeMat = new THREE.MeshLambertMaterial({ color: 0x7c828d });
+    const stoneEdgeMat = new THREE.MeshLambertMaterial({ color: 0x565b63 });
+    const swordHolder = new THREE.Group();
+    swordHolder.rotation.x = 0.45;
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.2, 0.055), woodMat);
+    grip.position.y = -0.04;
+    const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.08), stoneEdgeMat);
+    pommel.position.y = -0.15;
+    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.26), stoneEdgeMat);
+    guard.position.y = 0.08;
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.72, 0.11), stoneBladeMat);
+    blade.position.y = 0.46;
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.07), stoneBladeMat);
+    tip.position.y = 0.85;
+    swordHolder.add(grip, pommel, guard, blade, tip);
+    bowGroup.add(swordHolder);
   } else {
-    const stringMat = new THREE.MeshBasicMaterial({ color: 0xd9e2ec });
-    const bowTop = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.06), woodMat);
-    bowTop.position.set(0, 0.18, 0.08);
-    bowTop.rotation.x = 0.28;
-    const bowBot = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.36, 0.06), woodMat);
-    bowBot.position.set(0, -0.18, 0.08);
-    bowBot.rotation.x = -0.28;
-    const bowString = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.68, 0.02), stringMat);
-    bowString.position.set(0, 0, -0.02);
-    const arrowShaft = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.58), woodMat);
-    arrowShaft.position.set(0, 0, 0.18);
-    const tipColor = variant === 'stray' ? 0x38bdf8 : variant === 'bogged' ? 0x84cc16 : 0xe6f4ff;
-    const arrowTip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.08), new THREE.MeshBasicMaterial({ color: tipColor }));
-    arrowTip.position.set(0, 0, 0.48);
-    bowGroup.add(bowTop, bowBot, bowString, arrowShaft, arrowTip);
+    // Authentic Curved Blocky Minecraft Bow (vertical!) + Nocked Arrow pointing straight forward (+Z)!
+    const stringMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.07), woodDarkMat);
+    grip.position.set(0, 0, 0.12);
+
+    const bowTopMid = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.06), woodMat);
+    bowTopMid.position.set(0, 0.19, 0.09);
+    bowTopMid.rotation.x = -0.32;
+
+    const bowTopTip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.055), woodDarkMat);
+    bowTopTip.position.set(0, 0.35, -0.01);
+    bowTopTip.rotation.x = -0.68;
+
+    const bowBotMid = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.24, 0.06), woodMat);
+    bowBotMid.position.set(0, -0.19, 0.09);
+    bowBotMid.rotation.x = 0.32;
+
+    const bowBotTip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.2, 0.055), woodDarkMat);
+    bowBotTip.position.set(0, -0.35, -0.01);
+    bowBotTip.rotation.x = 0.68;
+
+    // Drawn taut bowstring (pulled slightly back into a V!)
+    const strTop = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.44, 0.018), stringMat);
+    strTop.position.set(0, 0.21, -0.12);
+    strTop.rotation.x = 0.18;
+    const strBot = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.44, 0.018), stringMat);
+    strBot.position.set(0, -0.21, -0.12);
+    strBot.rotation.x = -0.18;
+
+    // Nocked Arrow pointing straight forward along +Z!
+    const arrowShaft = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.032, 0.64), woodMat);
+    arrowShaft.position.set(0, 0, 0.16);
+    const tipColor = variant === 'stray' ? 0x38bdf8 : variant === 'bogged' ? 0x84cc16 : 0xe2e8f0;
+    const arrowTip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.065, 0.065, 0.09),
+      new THREE.MeshBasicMaterial({ color: tipColor })
+    );
+    arrowTip.position.set(0, 0, 0.49);
+    const fletch = new THREE.Mesh(
+      new THREE.BoxGeometry(0.075, 0.075, 0.08),
+      new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+    );
+    fletch.position.set(0, 0, -0.14);
+
+    bowGroup.add(
+      grip,
+      bowTopMid,
+      bowTopTip,
+      bowBotMid,
+      bowBotTip,
+      strTop,
+      strBot,
+      arrowShaft,
+      arrowTip,
+      fletch
+    );
   }
   rightArmRig.elbow.add(bowGroup);
 
@@ -289,12 +338,23 @@ export function createSkeletonRig(scale = 1, variant: SkeletonVariant = 'normal'
       leftLegRig.knee.rotation.x = Math.max(0, -m.stride) * 0.48;
       rightLegRig.knee.rotation.x = Math.max(0, m.stride) * 0.48;
 
-      // Smoothly eased archer stance with organic shoulder breathing
-      rightArmRig.shoulder.rotation.x = THREE.MathUtils.lerp(-0.18, -Math.PI * 0.48, m.action) + m.breath;
-      rightArmRig.elbow.rotation.x = -0.15;
-      leftArmRig.shoulder.rotation.x = THREE.MathUtils.lerp(-0.18, -Math.PI * 0.46, m.action) - m.breath;
-      leftArmRig.shoulder.rotation.y = THREE.MathUtils.lerp(0, 0.42, m.action);
-      leftArmRig.elbow.rotation.x = THREE.MathUtils.lerp(-0.15, -0.55, m.action);
+      // Smoothly eased archer stance (or Wither Skeleton sword stance!)
+      if (variant === 'wither') {
+        rightArmRig.shoulder.rotation.x = THREE.MathUtils.lerp(-0.25, -Math.PI * 0.42, m.action) + m.breath;
+        rightArmRig.elbow.rotation.x = -0.12;
+        leftArmRig.shoulder.rotation.x = m.stride * 0.42;
+        leftArmRig.shoulder.rotation.y = 0;
+        leftArmRig.elbow.rotation.x = -0.1;
+      } else {
+        // Real Minecraft Skeleton Bow Aim: right arm extends straight forward holding vertical bow,
+        // left arm pulls bowstring straight back!
+        rightArmRig.shoulder.rotation.x = THREE.MathUtils.lerp(-0.28, -Math.PI * 0.5, m.action) + m.breath;
+        rightArmRig.shoulder.rotation.y = THREE.MathUtils.lerp(0, -0.08, m.action);
+        rightArmRig.elbow.rotation.x = -0.04;
+        leftArmRig.shoulder.rotation.x = THREE.MathUtils.lerp(-0.22, -Math.PI * 0.47, m.action) - m.breath;
+        leftArmRig.shoulder.rotation.y = THREE.MathUtils.lerp(0, 0.52, m.action);
+        leftArmRig.elbow.rotation.x = THREE.MathUtils.lerp(-0.1, -0.22, m.action);
+      }
 
       // Smooth torso bob, subtle stride lean & gentle head scan
       spine.position.y = 0.78 + m.bob + m.breath;

@@ -486,20 +486,22 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
-    // 13. SHEEP
+    // 13. SHEEP — Authentic Minecraft bare tan sheep face framed at top by wool tuft,
+    // classic wide-set eyes (white inside, black outside) and soft pink muzzle!
     if (mobId === 'sheep') {
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fillRect(0, 0, 16, 4);
-      ctx.fillRect(0, 0, 2, 16);
-      ctx.fillRect(14, 0, 2, 16);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(2, 6, 3, 2);
-      ctx.fillRect(11, 6, 3, 2);
+      ctx.fillStyle = '#f3f5f8';
+      ctx.fillRect(0, 0, 16, 3);
       ctx.fillStyle = '#18181b';
-      ctx.fillRect(2, 6, 1, 2);
-      ctx.fillRect(13, 6, 1, 2);
-      ctx.fillStyle = '#f4a4b4';
-      ctx.fillRect(5, 11, 6, 3);
+      ctx.fillRect(1, 5, 2, 2);
+      ctx.fillRect(13, 5, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(3, 5, 2, 2);
+      ctx.fillRect(11, 5, 2, 2);
+      // Classic Minecraft Sheep soft pink nose/mouth at bottom center
+      ctx.fillStyle = '#e8b4ba';
+      ctx.fillRect(5, 10, 6, 4);
+      ctx.fillStyle = '#c48d94';
+      ctx.fillRect(6, 13, 4, 1);
       return;
     }
 
