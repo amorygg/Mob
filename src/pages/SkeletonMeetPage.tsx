@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import * as THREE from 'three';
 import { Swords, Shield, Bone, Sun, Apple, Play, RotateCcw, RefreshCw, Eye } from 'lucide-react';
 import { Layout } from '../components/Layout';
-import { createVillageArena, VillageArena } from '../game/world/villageArena';
+import { VillageArena } from '../game/world/villageArena';
+import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
+import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createSkeletonRig, SkeletonVariant } from '../game/models/skeletonRig';
@@ -92,7 +94,15 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
     const h = container.clientHeight || 560;
 
     const scene = new THREE.Scene();
-    const nightCol = new THREE.Color('#080b18');
+    const nightCol = new THREE.Color(
+      variant === 'wither'
+        ? '#260b0e'
+        : variant === 'stray'
+          ? '#162840'
+          : variant === 'bogged'
+            ? '#142119'
+            : '#080b18'
+    );
     const dayCol = new THREE.Color('#6db8f7');
     scene.background = nightCol.clone();
     scene.fog = new THREE.FogExp2(nightCol.getHex(), 0.035);
@@ -112,7 +122,15 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
     dirLight.position.set(16, 28, 10);
     scene.add(dirLight);
 
-    const arena: VillageArena = createVillageArena();
+    const arenaBiome: ArenaBiome =
+      variant === 'stray'
+        ? 'snowy'
+        : variant === 'wither'
+          ? 'nether'
+          : variant === 'bogged'
+            ? 'swamp'
+            : 'village';
+    const arena: VillageArena = createBiomeArena(arenaBiome);
     const tex = getVoxelTextures();
     scene.add(buildVoxelMeshGroup(arena.grid, tex as unknown as Record<string, THREE.CanvasTexture>, 0.82));
     arena.doors.forEach((d) => scene.add(d.mesh));
@@ -309,6 +327,14 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
     let isDragging = false;
     const onMouseDown = (e: MouseEvent) => {
       if (statusRef.current !== 'playing') return;
+      if (e.button === 2) {
+        const res = arena.toggleNearestDoor(pos, 4.4);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setLog(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
+        }
+        return;
+      }
       if (document.pointerLockElement === renderer.domElement) {
         if (e.button === 0) {
           if (slotRef.current === 2) {
@@ -360,6 +386,9 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
       renderer.setSize(nw, nh);
     };
 
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
+    let wasInWater = false;
+    renderer.domElement.addEventListener('contextmenu', onContextMenu);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
@@ -411,20 +440,18 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
 
-        if (keysRef.current['Space'] && onGround) {
-          vel.y = 7.9;
-          onGround = false;
-        }
-        vel.y -= 21 * dt;
-        const floorY = arena.getFloorHeight(pos.x, pos.y, pos.z);
-        pos.y += vel.y * dt;
-        if (pos.y <= floorY) {
-          pos.y = floorY;
-          vel.y = 0;
-          onGround = true;
-        } else {
-          onGround = false;
-        }
+        const phys = stepPlayerVerticalPhysics(
+          arena,
+          pos,
+          vel,
+          dt,
+          Boolean(keysRef.current['Space']),
+          onGround,
+          wasInWater,
+          7.9
+        );
+        onGround = phys.onGround;
+        wasInWater = phys.inWater;
 
         // Update Wolf Ally (chases nearest Skeleton!)
         if (wolfTimer > 0) {
@@ -629,6 +656,7 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);

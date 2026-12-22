@@ -20,7 +20,9 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
-import { createVillageArena, VillageArena } from '../game/world/villageArena';
+import { VillageArena } from '../game/world/villageArena';
+import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
+import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createVillagerRig } from '../game/models/villagerRig';
@@ -207,13 +209,15 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
       clouds.push(c);
     }
 
-    // Build shared 32x32 Village Arena
-    const arena: VillageArena = createVillageArena();
+    // Build biome-matched 32x32 Arena (Ocean Ruins for Drowned, Desert Temple for Husk, Village for Zombie)
+    const arenaBiome: ArenaBiome =
+      variant === 'drowned' ? 'ocean' : variant === 'husk' ? 'desert' : 'village';
+    const arena: VillageArena = createBiomeArena(arenaBiome);
     const tex = getVoxelTextures();
     const worldGroup = buildVoxelMeshGroup(
       arena.grid,
       tex as unknown as Record<string, THREE.CanvasTexture>,
-      isMidnight ? 0.62 : isNoon ? 1.0 : 0.86
+      isMidnight ? 0.62 : isNoon ? 1.0 : 0.88
     );
     scene.add(worldGroup);
 
@@ -575,24 +579,22 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
           }
         }
 
-        // Jump & Gravity with REAL voxel floor height (can stand on well curb & never get stuck!)
-        if (keysRef.current['Space'] && onGround) {
-          vel.y = 7.8;
-          onGround = false;
+        // Jump, Gravity & REAL Sinking Water Physics (hold SPACE to swim upward!)
+        const prevVy = vel.y;
+        const phys = stepPlayerVerticalPhysics(
+          arena,
+          pos,
+          vel,
+          dt,
+          Boolean(keysRef.current['Space']),
+          onGround,
+          inWater,
+          7.8
+        );
+        if (!onGround && phys.onGround && prevVy < -3.5) {
+          landDip = Math.min(0.22, -prevVy * 0.022);
         }
-        vel.y -= 21 * dt;
-        const floorY = arena.getFloorHeight(pos.x, pos.y, pos.z);
-        pos.y += vel.y * dt;
-        if (pos.y <= floorY) {
-          if (!onGround && vel.y < -3.5) {
-            landDip = Math.min(0.22, -vel.y * 0.022);
-          }
-          pos.y = floorY;
-          vel.y = 0;
-          onGround = true;
-        } else {
-          onGround = false;
-        }
+        onGround = phys.onGround;
         landDip *= Math.exp(-12 * dt);
 
         // Strafe roll tilt & dynamic Sprint FOV kick!

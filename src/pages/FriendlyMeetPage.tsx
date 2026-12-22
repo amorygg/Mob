@@ -22,7 +22,8 @@ import {
   Eye,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
-import { createVillageArena } from '../game/world/villageArena';
+import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
+import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createVillagerRig } from '../game/models/villagerRig';
@@ -212,7 +213,9 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
     dir.position.set(14, 28, 12);
     scene.add(dir);
 
-    const arena = createVillageArena();
+    const arenaBiome: ArenaBiome =
+      mobId === 'cat' ? 'swamp' : mobId === 'wolf' ? 'snowy' : 'village';
+    const arena = createBiomeArena(arenaBiome);
     const tex = getVoxelTextures();
     scene.add(buildVoxelMeshGroup(arena.grid, tex as unknown as Record<string, THREE.CanvasTexture>, 1.0));
     arena.doors.forEach((d) => scene.add(d.mesh));
@@ -597,8 +600,18 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
     };
 
     let isDragging = false;
+    let wasInWater = false;
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
     const onMouseDown = (e: MouseEvent) => {
       if (statusRef.current !== 'playing') return;
+      if (e.button === 2) {
+        const res = arena.toggleNearestDoor(pos, 4.4);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setLog(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
+        }
+        return;
+      }
       if (document.pointerLockElement === renderer.domElement) {
         if (e.button === 0) useItem();
       } else {
@@ -637,6 +650,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
       renderer.setSize(nw, nh);
     };
 
+    renderer.domElement.addEventListener('contextmenu', onContextMenu);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
@@ -681,20 +695,18 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
 
-        if (keysRef.current['Space'] && onGround) {
-          vel.y = 7.9;
-          onGround = false;
-        }
-        vel.y -= 21 * dt;
-        const floorY = arena.getFloorHeight(pos.x, pos.y, pos.z);
-        pos.y += vel.y * dt;
-        if (pos.y <= floorY) {
-          pos.y = floorY;
-          vel.y = 0;
-          onGround = true;
-        } else {
-          onGround = false;
-        }
+        const phys = stepPlayerVerticalPhysics(
+          arena,
+          pos,
+          vel,
+          dt,
+          Boolean(keysRef.current['Space']),
+          onGround,
+          wasInWater,
+          7.9
+        );
+        onGround = phys.onGround;
+        wasInWater = phys.inWater;
       }
 
       // Animate Villagers
@@ -871,6 +883,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);

@@ -12,6 +12,7 @@ import {
   Gem,
   Heart,
   Shield,
+  Sparkles,
 } from 'lucide-react';
 import { createZombieRig, ZombieVariant } from '../game/models/zombieRig';
 import { createSkeletonRig, SkeletonVariant } from '../game/models/skeletonRig';
@@ -25,6 +26,8 @@ import {
   createCatRig,
   createWolfRig,
 } from '../game/models/friendlyRigs';
+import { createWikiMobRig } from '../game/models/wikiMobRig';
+import { WIKI_MOB_MAP } from '../data/mobs/wikiMobs';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { soundEngine } from '../game/audio/soundEngine';
 import { useGameStore } from '../store/gameStore';
@@ -83,32 +86,41 @@ export function MobViewer3D({ mobId, villagerProfession }: MobViewer3DProps) {
     const w = container.clientWidth || 440;
     const h = container.clientHeight || 330;
 
+    const wikiEntry = WIKI_MOB_MAP[mobId];
     const scene = new THREE.Scene();
     const bgHex =
-      mobId === 'enderman'
+      mobId === 'enderman' || wikiEntry?.catalogDimension === 'end'
         ? '#120b1f'
-        : mobId === 'wither-skeleton'
+        : mobId === 'wither-skeleton' || wikiEntry?.catalogDimension === 'nether'
           ? '#1a0c0e'
-          : mobId === 'drowned'
+          : mobId === 'drowned' || wikiEntry?.primaryBiome === 'ocean-river'
             ? '#0a1c24'
-            : mobId === 'husk'
+            : mobId === 'husk' || wikiEntry?.primaryBiome === 'desert'
               ? '#1f1910'
-              : mobId === 'stray'
+              : mobId === 'stray' || wikiEntry?.primaryBiome === 'snowy-tundra'
                 ? '#0d1a26'
-                : mobId === 'villager' || mobId === 'iron-golem'
-                  ? '#121b18'
-                  : mobId === 'pig' || mobId === 'cow' || mobId === 'cat' || mobId === 'wolf'
-                    ? '#111c16'
+                : wikiEntry?.primaryBiome === 'caves-deep-dark'
+                  ? '#08131a'
+                  : mobId === 'villager' || mobId === 'iron-golem'
+                    ? '#121b18'
                     : '#0f161a';
     scene.background = new THREE.Color(bgHex);
 
-    const isTall = mobId === 'enderman' || mobId === 'wither-skeleton' || mobId === 'iron-golem';
-    const isSmall = mobId === 'pig' || mobId === 'cat' || mobId === 'wolf';
+    const isTall =
+      mobId === 'enderman' ||
+      mobId === 'wither-skeleton' ||
+      mobId === 'iron-golem' ||
+      (wikiEntry ? wikiEntry.stats.height >= 2.2 || wikiEntry.model.archetype === 'dragon' || wikiEntry.model.archetype === 'boss-wither' : false);
+    const isSmall =
+      mobId === 'pig' ||
+      mobId === 'cat' ||
+      mobId === 'wolf' ||
+      (wikiEntry ? wikiEntry.stats.height <= 0.75 && wikiEntry.model.archetype !== 'floating' : false);
     const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 40);
     camera.position.set(
       0,
-      isTall ? 2.05 : isSmall ? 1.15 : 1.55,
-      isTall ? 5.2 : isSmall ? 2.95 : 4.2
+      isTall ? 2.15 : isSmall ? 1.15 : 1.55,
+      isTall ? 5.6 : isSmall ? 2.95 : 4.2
     );
     camera.lookAt(0, isTall ? 1.38 : isSmall ? 0.55 : 1.0, 0);
 
@@ -126,21 +138,23 @@ export function MobViewer3D({ mobId, villagerProfession }: MobViewer3DProps) {
 
     const tex = getVoxelTextures();
     const pedestalMat =
-      mobId === 'enderman'
+      mobId === 'enderman' || wikiEntry?.catalogDimension === 'end'
         ? new THREE.MeshLambertMaterial({ color: 0x2a1f3d })
-        : mobId === 'wither-skeleton'
-          ? new THREE.MeshLambertMaterial({ color: 0x3b1d22 })
-          : mobId === 'drowned'
+        : mobId === 'wither-skeleton' || wikiEntry?.catalogDimension === 'nether'
+          ? new THREE.MeshLambertMaterial({ color: 0x451a1f })
+          : mobId === 'drowned' || wikiEntry?.primaryBiome === 'ocean-river'
             ? new THREE.MeshLambertMaterial({ map: tex.water })
-            : mobId === 'husk'
+            : mobId === 'husk' || wikiEntry?.primaryBiome === 'desert'
               ? new THREE.MeshLambertMaterial({ color: 0xc9b37e })
-              : mobId === 'stray'
+              : mobId === 'stray' || wikiEntry?.primaryBiome === 'snowy-tundra'
                 ? new THREE.MeshLambertMaterial({ color: 0x8bbad6 })
-                : mobId === 'iron-golem'
-                  ? new THREE.MeshLambertMaterial({ map: tex.cobble })
-                  : isSkeletonId(mobId)
-                    ? new THREE.MeshLambertMaterial({ map: tex.mossyCobble })
-                    : new THREE.MeshLambertMaterial({ map: tex.grassTop });
+                : wikiEntry?.primaryBiome === 'caves-deep-dark'
+                  ? new THREE.MeshLambertMaterial({ color: 0x0f2e36 })
+                  : mobId === 'iron-golem'
+                    ? new THREE.MeshLambertMaterial({ map: tex.cobble })
+                    : isSkeletonId(mobId)
+                      ? new THREE.MeshLambertMaterial({ map: tex.mossyCobble })
+                      : new THREE.MeshLambertMaterial({ map: tex.grassTop });
 
     const pedestal = new THREE.Mesh(
       new THREE.BoxGeometry(isSmall ? 1.5 : 1.9, 0.45, isSmall ? 1.5 : 1.9),
@@ -181,8 +195,9 @@ export function MobViewer3D({ mobId, villagerProfession }: MobViewer3DProps) {
     const cow = mobId === 'cow' ? createCowRig(1.0) : null;
     const cat = mobId === 'cat' ? createCatRig(1.0) : null;
     const wolf = mobId === 'wolf' ? createWolfRig(1.0) : null;
+    const wikiRig = wikiEntry ? createWikiMobRig(wikiEntry.model) : null;
 
-    [zombie, skeleton, creeper, enderman, villager, golem, pig, cow, cat, wolf].forEach((r) => {
+    [zombie, skeleton, creeper, enderman, villager, golem, pig, cow, cat, wolf, wikiRig].forEach((r) => {
       if (r) scene.add(r.root);
     });
 
@@ -369,6 +384,16 @@ export function MobViewer3D({ mobId, villagerProfession }: MobViewer3DProps) {
           walking: mode === 'walk' ? 1 : 0,
           sitting: false,
           healthRatio: extra ? 1.0 : 0.75,
+        });
+      }
+
+      if (wikiRig) {
+        wikiRig.root.rotation.y = yaw;
+        wikiRig.setSensesVisible(cfgRef.current.senses);
+        wikiRig.updatePose({
+          elapsed: t,
+          walking: mode === 'walk' ? 1 : 0,
+          action: mode === 'special',
         });
       }
 
@@ -598,6 +623,18 @@ export function MobViewer3D({ mobId, villagerProfession }: MobViewer3DProps) {
               <Heart className="w-3.5 h-3.5" /> Tame Collar
             </button>
           </>
+        )}
+
+        {mobId in WIKI_MOB_MAP && (
+          <button
+            onClick={() => {
+              soundEngine.playClick();
+              setPose('special');
+            }}
+            className={`mc-btn px-2.5 py-1 text-[11px] ${pose === 'special' ? 'mc-btn-amber' : 'mc-btn-stone'}`}
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Action Pose
+          </button>
         )}
 
         {showBurnBtn && (

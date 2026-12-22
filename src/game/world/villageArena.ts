@@ -9,6 +9,7 @@ export interface DoorState {
   hp: number;
   maxHp: number;
   broken: boolean;
+  open?: boolean;
   isIron: boolean;
   mesh: THREE.Mesh;
 }
@@ -28,6 +29,11 @@ export interface VillageArena {
   zombieStart: THREE.Vector3;
   playerStart: THREE.Vector3;
   isShadedAt: (x: number, y: number, z: number) => boolean;
+  isInWater: (x: number, y: number, z: number) => boolean;
+  toggleNearestDoor: (
+    pos: THREE.Vector3,
+    maxDist?: number
+  ) => 'opened' | 'closed' | 'iron_locked' | 'none';
   isWalkableCollision: (x: number, y: number, z: number, radius?: number) => boolean;
   getFloorHeight: (x: number, currentY: number, z: number, radius?: number) => number;
 }
@@ -243,10 +249,47 @@ export function createVillageArena(): VillageArena {
     return false;
   };
 
+  const isInWater = (x: number, y: number, z: number): boolean => {
+    const gx = Math.floor(x);
+    const gz = Math.floor(z);
+    const gy = Math.floor(y + 0.15);
+    const b1 = grid.get(gx, gy, gz);
+    const b2 = grid.get(gx, 1, gz);
+    return b1 === 'water' || b1 === 'swampWater' || (y < 2.05 && (b2 === 'water' || b2 === 'swampWater'));
+  };
+
+  const toggleNearestDoor = (
+    pos: THREE.Vector3,
+    maxDist = 4.2
+  ): 'opened' | 'closed' | 'iron_locked' | 'none' => {
+    let best: DoorState | null = null;
+    let bestD = Infinity;
+    for (const d of doors) {
+      if (d.broken) continue;
+      const center = new THREE.Vector3(d.x + 0.5, d.y + 1.0, d.z + 0.5);
+      const dist = pos.distanceTo(center);
+      if (dist < maxDist && dist < bestD) {
+        best = d;
+        bestD = dist;
+      }
+    }
+    if (!best) return 'none';
+    if (best.isIron) return 'iron_locked';
+    best.open = !best.open;
+    // Swing hinged wooden door 90 degrees cleanly against the doorframe!
+    best.mesh.rotation.y = best.open ? Math.PI * 0.48 : 0;
+    best.mesh.position.set(
+      best.open ? best.x + 0.12 : best.x + 0.5,
+      best.y + 1.0,
+      best.open ? best.z + 0.92 : best.z + 0.5
+    );
+    return best.open ? 'opened' : 'closed';
+  };
+
   const isBlockedCell = (bx: number, by: number, bz: number): boolean => {
     if (grid.isSolid(bx, by, bz)) return true;
     for (const d of doors) {
-      if (!d.broken && bx === d.x && bz === d.z && (by === d.y || by === d.y + 1)) {
+      if (!d.broken && !d.open && bx === d.x && bz === d.z && (by === d.y || by === d.y + 1)) {
         return true;
       }
     }
@@ -272,19 +315,18 @@ export function createVillageArena(): VillageArena {
     return false;
   };
 
-  // Real voxel ground height under the player's footprint (allows standing cleanly ON y=2 well curbs and jumping off!)
+  // Real voxel ground height — allows sinking down to y=1.0 inside water pools & standing cleanly on curbs!
   const getFloorHeight = (x: number, currentY: number, z: number, radius = 0.28): number => {
     const minX = Math.floor(x - radius);
     const maxX = Math.floor(x + radius);
     const minZ = Math.floor(z - radius);
     const maxZ = Math.floor(z + radius);
-    let highest = 2.0;
+    let highest = 1.0;
 
-    // Inspect blocks whose top surface (by + 1) is at or below feet + small step tolerance
     const maxCheckY = Math.min(height - 1, Math.floor(currentY + 0.08));
     for (let bz = minZ; bz <= maxZ; bz++) {
       for (let bx = minX; bx <= maxX; bx++) {
-        for (let by = maxCheckY; by >= 1; by--) {
+        for (let by = maxCheckY; by >= 0; by--) {
           if (isBlockedCell(bx, by, bz)) {
             highest = Math.max(highest, by + 1);
             break;
@@ -304,6 +346,8 @@ export function createVillageArena(): VillageArena {
     zombieStart: new THREE.Vector3(8.6, 2.0, 24.4),
     playerStart: new THREE.Vector3(15.5, 2.0, 15.5),
     isShadedAt,
+    isInWater,
+    toggleNearestDoor,
     isWalkableCollision,
     getFloorHeight,
   };

@@ -3,7 +3,10 @@ import { Link } from 'react-router-dom';
 import * as THREE from 'three';
 import { Crosshair, Play, RotateCcw, Shield, BookOpen, Disc, Zap } from 'lucide-react';
 import { Layout } from '../components/Layout';
-import { createVillageArena, VillageArena } from '../game/world/villageArena';
+import { VillageArena } from '../game/world/villageArena';
+import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
+import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import type { SkeletonVariant } from '../game/models/skeletonRig';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createVillagerRig } from '../game/models/villagerRig';
@@ -13,7 +16,7 @@ import { useGameStore } from '../store/gameStore';
 
 type GameStatus = 'ready' | 'playing' | 'won';
 
-export function SkeletonPovPage() {
+export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVariant }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
@@ -68,7 +71,15 @@ export function SkeletonPovPage() {
     const h = container.clientHeight || 560;
 
     const scene = new THREE.Scene();
-    const sky = new THREE.Color('#090d1b');
+    const sky = new THREE.Color(
+      variant === 'wither'
+        ? '#260c0e'
+        : variant === 'stray'
+          ? '#182b42'
+          : variant === 'bogged'
+            ? '#16241b'
+            : '#090d1b'
+    );
     scene.background = sky;
     scene.fog = new THREE.FogExp2(sky.getHex(), 0.032);
 
@@ -86,7 +97,15 @@ export function SkeletonPovPage() {
     moonDir.position.set(16, 26, 12);
     scene.add(moonDir);
 
-    const arena: VillageArena = createVillageArena();
+    const arenaBiome: ArenaBiome =
+      variant === 'stray'
+        ? 'snowy'
+        : variant === 'wither'
+          ? 'nether'
+          : variant === 'bogged'
+            ? 'swamp'
+            : 'village';
+    const arena: VillageArena = createBiomeArena(arenaBiome);
     const tex = getVoxelTextures();
     scene.add(buildVoxelMeshGroup(arena.grid, tex as unknown as Record<string, THREE.CanvasTexture>, 0.72));
     arena.doors.forEach((d) => scene.add(d.mesh));
@@ -256,8 +275,18 @@ export function SkeletonPovPage() {
     };
 
     let isDragging = false;
+    let wasInWater = false;
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
     const onMouseDown = (e: MouseEvent) => {
       if (statusRef.current !== 'playing') return;
+      if (e.button === 2) {
+        const res = arena.toggleNearestDoor(pos, 4.4);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setBanner(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
+        }
+        return;
+      }
       if (document.pointerLockElement === renderer.domElement) {
         if (e.button === 0) drawing = true;
       } else {
@@ -303,6 +332,7 @@ export function SkeletonPovPage() {
       renderer.setSize(nw, nh);
     };
 
+    renderer.domElement.addEventListener('contextmenu', onContextMenu);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
@@ -362,20 +392,18 @@ export function SkeletonPovPage() {
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
 
-        if (keysRef.current['Space'] && onGround) {
-          vel.y = 7.9;
-          onGround = false;
-        }
-        vel.y -= 21 * dt;
-        const floorY = arena.getFloorHeight(pos.x, pos.y, pos.z);
-        pos.y += vel.y * dt;
-        if (pos.y <= floorY) {
-          pos.y = floorY;
-          vel.y = 0;
-          onGround = true;
-        } else {
-          onGround = false;
-        }
+        const phys = stepPlayerVerticalPhysics(
+          arena,
+          pos,
+          vel,
+          dt,
+          Boolean(keysRef.current['Space']),
+          onGround,
+          wasInWater,
+          7.9
+        );
+        onGround = phys.onGround;
+        wasInWater = phys.inWater;
 
         // Move patrolling Targets
         for (const t of targets) {
@@ -474,6 +502,7 @@ export function SkeletonPovPage() {
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);

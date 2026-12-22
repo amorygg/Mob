@@ -41,6 +41,9 @@ const FriendlyPovPage = lazy(() =>
 const FriendlyMeetPage = lazy(() =>
   import('./pages/FriendlyMeetPage').then((m) => ({ default: m.FriendlyMeetPage }))
 );
+const CaveArenaPage = lazy(() =>
+  import('./pages/CaveArenaPage').then((m) => ({ default: m.CaveArenaPage }))
+);
 
 function GameLoader() {
   return (
@@ -73,13 +76,13 @@ export function App() {
           <Route path="/mob/zombie-villager/meet" element={<MeetGamePage defaultVariant="zombie-villager" />} />
 
           {/* Skeleton Family (Skeleton, Stray, Wither Skeleton, Bogged) */}
-          <Route path="/mob/skeleton/pov" element={<SkeletonPovPage />} />
+          <Route path="/mob/skeleton/pov" element={<SkeletonPovPage variant="normal" />} />
           <Route path="/mob/skeleton/meet" element={<SkeletonMeetPage variant="normal" />} />
-          <Route path="/mob/stray/pov" element={<SkeletonPovPage />} />
+          <Route path="/mob/stray/pov" element={<SkeletonPovPage variant="stray" />} />
           <Route path="/mob/stray/meet" element={<SkeletonMeetPage variant="stray" />} />
-          <Route path="/mob/wither-skeleton/pov" element={<SkeletonPovPage />} />
+          <Route path="/mob/wither-skeleton/pov" element={<SkeletonPovPage variant="wither" />} />
           <Route path="/mob/wither-skeleton/meet" element={<SkeletonMeetPage variant="wither" />} />
-          <Route path="/mob/bogged/pov" element={<SkeletonPovPage />} />
+          <Route path="/mob/bogged/pov" element={<SkeletonPovPage variant="bogged" />} />
           <Route path="/mob/bogged/meet" element={<SkeletonMeetPage variant="bogged" />} />
 
           {/* Creeper & Enderman */}
@@ -101,6 +104,9 @@ export function App() {
           <Route path="/mob/cat/meet" element={<FriendlyMeetPage mobId="cat" />} />
           <Route path="/mob/wolf/pov" element={<FriendlyPovPage mobId="wolf" />} />
           <Route path="/mob/wolf/meet" element={<FriendlyMeetPage mobId="wolf" />} />
+
+          {/* Underground 3D Cave Explorer Arena */}
+          <Route path="/arena/cave" element={<CaveArenaPage />} />
 
           <Route path="/quiz" element={<QuizPage />} />
           <Route path="/about" element={<AboutPage />} />

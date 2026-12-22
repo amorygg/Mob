@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import * as THREE from 'three';
 import { Zap, Play, RotateCcw, BookOpen, Swords, Box } from 'lucide-react';
 import { Layout } from '../components/Layout';
-import { createVillageArena } from '../game/world/villageArena';
+import { createBiomeArena } from '../game/world/biomeArenas';
+import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
@@ -79,9 +80,10 @@ export function EndermanPovPage() {
     dir.position.set(16, 26, 12);
     scene.add(dir);
 
-    const arena = createVillageArena();
+    const arena = createBiomeArena('end');
     const tex = getVoxelTextures();
-    scene.add(buildVoxelMeshGroup(arena.grid, tex as unknown as Record<string, THREE.CanvasTexture>, 0.75));
+    scene.add(buildVoxelMeshGroup(arena.grid, tex as unknown as Record<string, THREE.CanvasTexture>, 0.86));
+    scene.add(arena.decorGroup);
     arena.doors.forEach((d) => scene.add(d.mesh));
 
     const atmosphere = createArenaAtmosphere(scene, arena.torchMounts);
@@ -222,6 +224,9 @@ export function EndermanPovPage() {
       renderer.setSize(nw, nh);
     };
 
+    let wasInWater = false;
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
+    renderer.domElement.addEventListener('contextmenu', onContextMenu);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
@@ -238,6 +243,7 @@ export function EndermanPovPage() {
       const elapsed = clock.getElapsedTime();
 
       atmosphere.update(dt, elapsed, 0.9);
+      arena.updateDecor(elapsed);
       particles.update(dt);
 
       stealTargets.forEach((b, i) => {
@@ -275,20 +281,18 @@ export function EndermanPovPage() {
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
 
-        if (keysRef.current['Space'] && onGround) {
-          vel.y = 8.0;
-          onGround = false;
-        }
-        vel.y -= 21 * dt;
-        const floorY = arena.getFloorHeight(pos.x, pos.y, pos.z);
-        pos.y += vel.y * dt;
-        if (pos.y <= floorY) {
-          pos.y = floorY;
-          vel.y = 0;
-          onGround = true;
-        } else {
-          onGround = false;
-        }
+        const phys = stepPlayerVerticalPhysics(
+          arena,
+          pos,
+          vel,
+          dt,
+          Boolean(keysRef.current['Space']),
+          onGround,
+          wasInWater,
+          8.0
+        );
+        onGround = phys.onGround;
+        wasInWater = phys.inWater;
 
         // Touching Water Well burns Enderman & panic-teleports back to dry land!
         if (arena.grid.get(Math.floor(pos.x), 1, Math.floor(pos.z)) === 'water') {
@@ -315,6 +319,7 @@ export function EndermanPovPage() {
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);

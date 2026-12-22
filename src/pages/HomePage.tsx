@@ -200,7 +200,7 @@ export function HomePage() {
                 Mob
               </span>
               <span className="font-pixel-ui text-[10px] text-[#e8a848] tracking-widest">
-                DUNGEONS · ZOMBIE EDITION
+                78 MOBS · 11 BIOMES · 3D
               </span>
             </div>
           </Link>
@@ -209,17 +209,17 @@ export function HomePage() {
             <Link to="/mobs" className="mc-btn mc-btn-amber px-3 py-1.5 text-[11px]">
               {t.nav.catalog}
             </Link>
-            <Link to="/mob/zombie/pov" className="mc-btn mc-btn-green px-3 py-1.5 text-[11px]">
-              Zombie POV
-            </Link>
-            <Link to="/mob/skeleton" className="mc-btn mc-btn-stone px-3 py-1.5 text-[11px]">
-              Skeleton
+            <Link to="/arena/cave" className="mc-btn mc-btn-green px-3 py-1.5 text-[11px]">
+              3D Cave
             </Link>
             <Link to="/mob/zombie/siege" className="mc-btn mc-btn-danger px-3 py-1.5 text-[11px]">
               {t.nav.siege}
             </Link>
             <Link to="/quiz" className="mc-btn mc-btn-stone px-3 py-1.5 text-[11px]">
               {t.nav.quiz}
+            </Link>
+            <Link to="/about" className="mc-btn mc-btn-stone px-3 py-1.5 text-[11px]">
+              {t.nav.about}
             </Link>
           </nav>
 

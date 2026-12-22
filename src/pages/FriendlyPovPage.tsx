@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import * as THREE from 'three';
 import { Play, RotateCcw, BookOpen, Swords, Sparkles } from 'lucide-react';
 import { Layout } from '../components/Layout';
-import { createVillageArena } from '../game/world/villageArena';
+import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
+import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createZombieRig } from '../game/models/zombieRig';
@@ -230,7 +231,9 @@ export function FriendlyPovPage({ mobId }: { mobId: FriendlyMobId }) {
     dir.position.set(14, 28, 12);
     scene.add(dir);
 
-    const arena = createVillageArena();
+    const arenaBiome: ArenaBiome =
+      mobId === 'cat' ? 'swamp' : mobId === 'wolf' ? 'snowy' : 'village';
+    const arena = createBiomeArena(arenaBiome);
     const tex = getVoxelTextures();
     scene.add(buildVoxelMeshGroup(arena.grid, tex as unknown as Record<string, THREE.CanvasTexture>, sunny ? 1.0 : 0.86));
     arena.doors.forEach((d) => scene.add(d.mesh));
@@ -532,8 +535,18 @@ export function FriendlyPovPage({ mobId }: { mobId: FriendlyMobId }) {
     };
 
     let isDragging = false;
+    let wasInWater = false;
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
     const onMouseDown = (e: MouseEvent) => {
       if (statusRef.current !== 'playing') return;
+      if (e.button === 2) {
+        const res = arena.toggleNearestDoor(pos, 4.4);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setBanner(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
+        }
+        return;
+      }
       if (document.pointerLockElement === renderer.domElement) {
         if (e.button === 0) triggerAction();
       } else {
@@ -567,6 +580,7 @@ export function FriendlyPovPage({ mobId }: { mobId: FriendlyMobId }) {
       renderer.setSize(nw, nh);
     };
 
+    renderer.domElement.addEventListener('contextmenu', onContextMenu);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
@@ -614,20 +628,18 @@ export function FriendlyPovPage({ mobId }: { mobId: FriendlyMobId }) {
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
 
-        if (keysRef.current['Space'] && onGround) {
-          vel.y = activeCfg.jumpVel;
-          onGround = false;
-        }
-        vel.y -= 21 * dt;
-        const floorY = arena.getFloorHeight(pos.x, pos.y, pos.z);
-        pos.y += vel.y * dt;
-        if (pos.y <= floorY) {
-          pos.y = floorY;
-          vel.y = 0;
-          onGround = true;
-        } else {
-          onGround = false;
-        }
+        const phys = stepPlayerVerticalPhysics(
+          arena,
+          pos,
+          vel,
+          dt,
+          Boolean(keysRef.current['Space']),
+          onGround,
+          wasInWater,
+          activeCfg.jumpVel
+        );
+        onGround = phys.onGround;
+        wasInWater = phys.inWater;
 
         // Villager cottage shelter check!
         if (mobId === 'villager' && bellRung && pos.x > 11.2 && pos.x < 19.8 && pos.z > 7.2 && pos.z < 12.6) {
@@ -729,6 +741,7 @@ export function FriendlyPovPage({ mobId }: { mobId: FriendlyMobId }) {
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);

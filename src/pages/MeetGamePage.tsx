@@ -18,7 +18,9 @@ import {
   Heart,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
-import { createVillageArena, VillageArena } from '../game/world/villageArena';
+import { VillageArena } from '../game/world/villageArena';
+import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
+import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createZombieRig, ZombieVariant } from '../game/models/zombieRig';
@@ -172,7 +174,9 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
     playerTorchLight.position.set(0.4, -0.1, -0.4);
     camera.add(playerTorchLight);
 
-    const arena: VillageArena = createVillageArena();
+    const arenaBiome: ArenaBiome =
+      defaultVariant === 'drowned' ? 'ocean' : defaultVariant === 'husk' ? 'desert' : 'village';
+    const arena: VillageArena = createBiomeArena(arenaBiome);
     const tex = getVoxelTextures();
     const worldGroup = buildVoxelMeshGroup(arena.grid, tex as unknown as Record<string, THREE.CanvasTexture>, 0.85);
     scene.add(worldGroup);
@@ -466,8 +470,21 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
     };
 
     let isDragging = false;
+    let wasInWater = false;
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
     const onMouseDown = (e: MouseEvent) => {
       if (statusRef.current !== 'playing') return;
+      if (e.button === 2) {
+        const res = arena.toggleNearestDoor(pos, 4.4);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setActionLog(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
+        } else if (res === 'iron_locked') {
+          soundEngine.playShieldBlock();
+          setActionLog('🔒 Iron Doors need Redstone — Right-Click the Wooden front door instead!');
+        }
+        return;
+      }
       if (document.pointerLockElement === renderer.domElement) {
         if (e.button === 0) useActiveItem();
       } else {
@@ -513,6 +530,7 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
       renderer.setSize(w, h);
     };
 
+    renderer.domElement.addEventListener('contextmenu', onContextMenu);
     renderer.domElement.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mouseup', onMouseUp);
     window.addEventListener('mousemove', onMouseMove);
@@ -607,21 +625,22 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
           }
         }
 
-        if (keysRef.current['Space'] && onGround) {
-          vel.y = 8.0;
-          onGround = false;
+        const prevVy = vel.y;
+        const phys = stepPlayerVerticalPhysics(
+          arena,
+          pos,
+          vel,
+          dt,
+          Boolean(keysRef.current['Space']),
+          onGround,
+          wasInWater,
+          8.0
+        );
+        if (!onGround && phys.onGround && prevVy < -3.5) {
+          landDip = Math.min(0.22, -prevVy * 0.02);
         }
-        vel.y -= 21 * dt;
-        const floorY = arena.getFloorHeight(pos.x, pos.y, pos.z);
-        pos.y += vel.y * dt;
-        if (pos.y <= floorY) {
-          if (!onGround && vel.y < -3.5) landDip = Math.min(0.22, -vel.y * 0.02);
-          pos.y = floorY;
-          vel.y = 0;
-          onGround = true;
-        } else {
-          onGround = false;
-        }
+        onGround = phys.onGround;
+        wasInWater = phys.inWater;
         landDip *= Math.exp(-12 * dt);
 
         smoothRoll += (-strafeInput * 0.032 - smoothRoll) * Math.min(1, dt * 10);
@@ -800,6 +819,7 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);

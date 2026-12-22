@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import {
   ArrowRight,
+  Plus,
   Briefcase,
   Gift,
   Sparkles,
@@ -15,7 +16,9 @@ import {
   TIER_BADGES,
   VillagerProfessionId,
   TradeTier,
+  TradeSlotItem,
 } from '../data/mobs/villagerTrades';
+import { ItemIcon } from './ItemIcon';
 import { soundEngine } from '../game/audio/soundEngine';
 import { useTranslation } from '../i18n/useTranslation';
 
@@ -25,6 +28,43 @@ interface VillagerTradePanelProps {
 }
 
 const ALL_TIERS: TradeTier[] = ['Novice', 'Apprentice', 'Journeyman', 'Expert', 'Master'];
+
+function TradeSlotBox({
+  slot,
+  cured,
+  highlightColor,
+  caption,
+}: {
+  slot: TradeSlotItem;
+  cured: boolean;
+  highlightColor?: string;
+  caption: string;
+}) {
+  const displayLabel = cured && slot.curedLabel ? slot.curedLabel : slot.label;
+  const discounted = cured && Boolean(slot.curedLabel) && slot.curedLabel !== slot.label;
+
+  return (
+    <div className="flex items-center gap-2 min-w-0 bg-[#101524] border-2 border-[#2a3350] px-2 py-1.5">
+      <div className="w-8 h-8 shrink-0 bg-[#070912] border-2 border-[#3a466b] flex items-center justify-center shadow-inner">
+        <ItemIcon id={slot.icon} size={24} />
+      </div>
+      <div className="min-w-0 leading-tight">
+        <div className="font-pixel-ui text-[8px] text-[#7c8ca8] uppercase">{caption}</div>
+        <div
+          className="text-xs sm:text-[13px] font-semibold leading-snug break-words"
+          style={{ color: discounted ? '#9dff4d' : highlightColor ?? '#e2eaf7' }}
+        >
+          {displayLabel}
+        </div>
+        {discounted && (
+          <div className="text-[10px] line-through text-[#6f7e9c] leading-none mt-0.5">
+            {slot.label}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function VillagerTradePanel({ selected, onSelect }: VillagerTradePanelProps) {
   const { lang } = useTranslation();
@@ -58,8 +98,8 @@ export function VillagerTradePanel({ selected, onSelect }: VillagerTradePanelPro
           </h2>
           <p className="text-sm text-[#9eb4d1] mt-0.5">
             {lang === 'id'
-              ? 'Klik profesi di bawah untuk mengubah topi/kostum 3D Villager dan melihat semua item yang bisa diperdagangkan!'
-              : 'Pick any profession below to swap the 3D Villager’s outfit & hat live and see every Novice-to-Master trade!'}
+              ? 'Klik profesi di bawah untuk mengubah topi/kostum 3D Villager dan melihat semua item (Slot 1 + Slot 2 → Hasil)!'
+              : 'Pick any profession below to swap the 3D Villager’s outfit & hat live and inspect every Novice-to-Master trade with pixel item icons!'}
           </p>
         </div>
 
@@ -82,6 +122,7 @@ export function VillagerTradePanel({ selected, onSelect }: VillagerTradePanelPro
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2">
         {VILLAGER_PROFESSIONS.map((p) => {
           const active = p.id === selected;
+          const previewIcon = p.trades[0]?.slot1.icon ?? 'emerald';
           return (
             <button
               key={p.id}
@@ -98,15 +139,18 @@ export function VillagerTradePanel({ selected, onSelect }: VillagerTradePanelPro
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span
-                  className="inline-block w-2.5 h-2.5 shrink-0 border border-black"
-                  style={{ backgroundColor: p.accent }}
-                />
+                <div className="w-6 h-6 bg-[#070912] border border-[#2d3654] flex items-center justify-center">
+                  {p.id === 'nitwit' ? (
+                    <Ban className="w-3.5 h-3.5 text-[#4ade80]" />
+                  ) : (
+                    <ItemIcon id={previewIcon} size={18} />
+                  )}
+                </div>
                 <span className="font-pixel-ui text-[9px] text-[#8fa2c2] truncate">
-                  {p.trades.length > 0 ? `${p.trades.length} trades` : '0 trades'}
+                  {p.trades.length > 0 ? `${p.trades.length}` : '0'}
                 </span>
               </div>
-              <div className="font-pixel-ui text-xs text-white leading-tight truncate">
+              <div className="font-pixel-ui text-xs text-white leading-tight truncate mt-0.5">
                 {p.name}
               </div>
               <div className="text-[11px] text-[#9eb4d1] truncate">
@@ -149,7 +193,7 @@ export function VillagerTradePanel({ selected, onSelect }: VillagerTradePanelPro
         </div>
       </div>
 
-      {/* Trade Filters & Table */}
+      {/* Trade Filters & Authentic 2-Input + Output Trading GUI */}
       {prof.trades.length === 0 ? (
         <div className="p-6 bg-[#0d1912] border-2 border-[#2f7d32] text-center space-y-2">
           <Ban className="w-8 h-8 text-[#4ade80] mx-auto" />
@@ -220,12 +264,10 @@ export function VillagerTradePanel({ selected, onSelect }: VillagerTradePanelPro
             </div>
           </div>
 
-          {/* Minecraft-Style Trade Rows */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {/* Minecraft-Style 2-Input + Output Trade Rows */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {visibleTrades.map((tr, idx) => {
               const tb = TIER_BADGES[tr.tier];
-              const displayGive = curedDiscount && tr.curedGive ? tr.curedGive : tr.give;
-              const isDiscounted = curedDiscount && tr.curedGive && tr.curedGive !== tr.give;
               return (
                 <div
                   key={`${tr.tier}-${idx}`}
@@ -253,33 +295,30 @@ export function VillagerTradePanel({ selected, onSelect }: VillagerTradePanelPro
                     </span>
                   </div>
 
-                  {/* YOU GIVE -> YOU GET */}
-                  <div className="flex items-center justify-between gap-2 bg-[#080a12] border border-[#1d2336] px-3 py-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="font-pixel-ui text-[9px] text-[#7c8ca8]">YOU GIVE</div>
-                      <div
-                        className={`text-sm font-semibold leading-snug ${
-                          isDiscounted ? 'text-[#9dff4d]' : 'text-[#e2eaf7]'
-                        }`}
-                      >
-                        {displayGive}
-                      </div>
-                      {isDiscounted && (
-                        <div className="text-[11px] line-through text-[#6f7e9c]">{tr.give}</div>
-                      )}
+                  {/* SLOT 1 (+ SLOT 2) -> OUTPUT */}
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-[#080a12] border border-[#1d2336] p-2">
+                    <div className="flex-1 min-w-[120px]">
+                      <TradeSlotBox slot={tr.slot1} cured={curedDiscount} caption="Item 1" />
                     </div>
 
-                    <ArrowRight className="w-4 h-4 text-[#34d399] shrink-0" />
+                    {tr.slot2 && (
+                      <>
+                        <Plus className="w-3.5 h-3.5 text-[#9eb4d1] shrink-0" />
+                        <div className="flex-1 min-w-[105px]">
+                          <TradeSlotBox slot={tr.slot2} cured={curedDiscount} caption="Item 2" />
+                        </div>
+                      </>
+                    )}
 
-                    <div className="flex-1 min-w-0 text-right">
-                      <div className="font-pixel-ui text-[9px] text-[#7c8ca8]">YOU GET</div>
-                      <div
-                        className={`text-sm font-semibold leading-snug ${
-                          tr.direction === 'earn' ? 'text-[#34d399]' : 'text-[#ffd866]'
-                        }`}
-                      >
-                        {tr.get}
-                      </div>
+                    <ArrowRight className="w-4 h-4 text-[#34d399] shrink-0 mx-0.5" />
+
+                    <div className="flex-1 min-w-[125px]">
+                      <TradeSlotBox
+                        slot={tr.output}
+                        cured={false}
+                        caption="You Get"
+                        highlightColor={tr.direction === 'earn' ? '#34d399' : '#ffd866'}
+                      />
                     </div>
                   </div>
 
@@ -294,7 +333,7 @@ export function VillagerTradePanel({ selected, onSelect }: VillagerTradePanelPro
           </div>
 
           <div className="text-[11px] text-[#7c8ca8] font-pixel-ui pt-1">
-            Source: Minecraft Wiki (Java Edition Trading Tables · Novices start at 0 XP → Master at 250 XP; exact offers pick randomly from each tier pool).
+            Source: Minecraft Wiki (Java Edition Trading Tables · Original pixel-art icons built for Mob).
           </div>
         </div>
       )}

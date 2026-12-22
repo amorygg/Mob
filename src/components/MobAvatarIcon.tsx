@@ -1,7 +1,13 @@
+import { WIKI_MOB_MAP } from '../data/mobs/wikiMobs';
+
 interface MobAvatarIconProps {
   mobId: string;
   size?: number;
   className?: string;
+}
+
+function hex(n: number) {
+  return `#${n.toString(16).padStart(6, '0')}`;
 }
 
 /**
@@ -271,6 +277,83 @@ export function MobAvatarIcon({ mobId, size = 56, className = '' }: MobAvatarIco
         <rect x="12" y="6" width="1" height="2" fill="#121c15" />
         <rect x="5" y="10" width="6" height="4" fill="#fef3c7" />
         <rect x="7" y="10" width="2" height="1" fill="#f472b6" />
+      </svg>
+    );
+  }
+
+  // Procedural crisp 16x16 blocky face portrait for all 49 Minecraft Wiki mobs!
+  const wiki = WIKI_MOB_MAP[mobId];
+  if (wiki) {
+    const m = wiki.model;
+    const p = hex(m.primary);
+    const s = hex(m.secondary);
+    const a = hex(m.accent);
+    const e = hex(m.eye);
+
+    return (
+      <svg width={size} height={size} viewBox="0 0 16 16" shapeRendering="crispEdges" className={className}>
+        <rect width="16" height="16" fill={p} />
+        <rect width="16" height="3" fill={s} />
+
+        {/* Ears / Horns / Hat / Mushrooms / Sculk */}
+        {(m.feature === 'horns' || m.feature === 'sculk') && (
+          <>
+            <rect x="0" y="0" width="3" height="4" fill={a} />
+            <rect x="13" y="0" width="3" height="4" fill={a} />
+          </>
+        )}
+        {m.feature === 'ears' && (
+          <>
+            <rect x="1" y="0" width="3" height="3" fill={a} />
+            <rect x="12" y="0" width="3" height="3" fill={a} />
+          </>
+        )}
+        {m.feature === 'mushrooms' && (
+          <>
+            <rect x="1" y="0" width="5" height="3" fill={a} />
+            <rect x="2" y="1" width="1" height="1" fill="#ffffff" />
+            <rect x="10" y="0" width="4" height="2" fill={a} />
+          </>
+        )}
+        {m.feature === 'hat' && (
+          <>
+            <rect x="0" y="0" width="16" height="4" fill={s} />
+            <rect x="4" y="2" width="8" height="2" fill={a} />
+          </>
+        )}
+
+        {/* Archetype-specific Eyes & Mouth */}
+        {m.archetype === 'guardian' ? (
+          <>
+            <rect x="4" y="4" width="8" height="8" fill="#f8fafc" />
+            <rect x="6" y="6" width="4" height="4" fill={e} />
+            <rect x="7" y="7" width="2" height="2" fill="#18181b" />
+          </>
+        ) : m.archetype === 'arachnid' ? (
+          <>
+            <rect x="2" y="6" width="2" height="2" fill={e} />
+            <rect x="5" y="7" width="2" height="2" fill={e} />
+            <rect x="9" y="7" width="2" height="2" fill={e} />
+            <rect x="12" y="6" width="2" height="2" fill={e} />
+            <rect x="5" y="11" width="6" height="2" fill="#111111" />
+          </>
+        ) : m.archetype === 'boss-wither' ? (
+          <>
+            <rect x="2" y="6" width="3" height="2" fill={e} />
+            <rect x="6" y="5" width="4" height="3" fill={a} />
+            <rect x="11" y="6" width="3" height="2" fill={e} />
+            <rect x="4" y="11" width="8" height="2" fill="#101218" />
+          </>
+        ) : (
+          <>
+            <rect x="3" y="6" width="3" height="3" fill="#0d1117" />
+            <rect x="4" y="7" width="2" height="2" fill={e} />
+            <rect x="10" y="6" width="3" height="3" fill="#0d1117" />
+            <rect x="10" y="7" width="2" height="2" fill={e} />
+            <rect x="5" y="11" width="6" height="3" fill={s} />
+            <rect x="6" y="12" width="4" height="1" fill={a} />
+          </>
+        )}
       </svg>
     );
   }

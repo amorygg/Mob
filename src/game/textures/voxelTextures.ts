@@ -63,6 +63,24 @@ export interface VoxelTextureSet {
   doorIron: THREE.CanvasTexture;
   water: THREE.CanvasTexture;
   torchWood: THREE.CanvasTexture;
+  // 6 New Biome Block Textures!
+  endStone: THREE.CanvasTexture;
+  obsidian: THREE.CanvasTexture;
+  purpur: THREE.CanvasTexture;
+  netherBrick: THREE.CanvasTexture;
+  netherrack: THREE.CanvasTexture;
+  lava: THREE.CanvasTexture;
+  sand: THREE.CanvasTexture;
+  sandstone: THREE.CanvasTexture;
+  cactus: THREE.CanvasTexture;
+  snow: THREE.CanvasTexture;
+  ice: THREE.CanvasTexture;
+  spruceLeaves: THREE.CanvasTexture;
+  prismarine: THREE.CanvasTexture;
+  seaLantern: THREE.CanvasTexture;
+  swampGrass: THREE.CanvasTexture;
+  swampWater: THREE.CanvasTexture;
+  redMushroom: THREE.CanvasTexture;
   // Dungeons-styled Zombie skin parts (head face without eyes/jaw so 3D eyes/jaw animate!)
   zombieFace: THREE.CanvasTexture;
   zombieFaceBase: THREE.CanvasTexture;
@@ -74,6 +92,7 @@ export interface VoxelTextureSet {
   zombieForearm: THREE.CanvasTexture;
   // Villager skin parts
   villagerFace: THREE.CanvasTexture;
+  villagerHeadSide: THREE.CanvasTexture;
   villagerRobe: THREE.CanvasTexture;
   // Original Skeleton bone textures
   skeletonFace: THREE.CanvasTexture;
@@ -342,27 +361,185 @@ export function getVoxelTextures(): VoxelTextureSet {
   });
 
   const villagerFace = makePixelTexture(16, 301, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#c99c77', '#d1a480', '#bf926d']);
-    fillNoise(ctx, rand, ['#4a301e', '#593b25'], 0, 0, 16, 3);
-    ctx.fillStyle = '#3b2416';
-    ctx.fillRect(2, 5, 12, 1);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(3, 6, 3, 2);
-    ctx.fillRect(10, 6, 3, 2);
-    ctx.fillStyle = '#2d9954';
-    ctx.fillRect(4, 6, 2, 2);
-    ctx.fillRect(10, 6, 2, 2);
-    ctx.fillStyle = '#b38460';
-    ctx.fillRect(6, 8, 4, 4);
-    ctx.fillStyle = '#734d34';
-    ctx.fillRect(5, 13, 6, 1);
+    // Classic warm shaded Villager skin
+    fillNoise(ctx, rand, ['#c79873', '#cfa17c', '#be8e68', '#d6aa85']);
+    // Subtle dark outer cheek shading
+    ctx.fillStyle = '#ad7e5a';
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(15, 0, 1, 16);
+    ctx.fillRect(0, 15, 16, 1);
+    // Iconic thick dark brown unibrow across brow!
+    ctx.fillStyle = '#472c1a';
+    ctx.fillRect(2, 6, 12, 2);
+    ctx.fillStyle = '#5c3b24';
+    ctx.fillRect(3, 6, 10, 1);
+    // Classic Villager eyes: crisp white sclera + emerald green pupils!
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(2, 8, 4, 2);
+    ctx.fillRect(10, 8, 4, 2);
+    ctx.fillStyle = '#238c47';
+    ctx.fillRect(4, 8, 2, 2);
+    ctx.fillRect(10, 8, 2, 2);
+    ctx.fillStyle = '#145429';
+    ctx.fillRect(4, 8, 1, 1);
+    ctx.fillRect(11, 8, 1, 1);
+    // Subtle nose bridge shadow & mouth line
+    ctx.fillStyle = '#996a48';
+    ctx.fillRect(6, 10, 4, 3);
+    ctx.fillStyle = '#734b31';
+    ctx.fillRect(5, 14, 6, 1);
+  });
+
+  const villagerHeadSide = makePixelTexture(16, 303, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#c49570', '#cc9e78', '#ba8a65', '#d4a782']);
+    ctx.fillStyle = '#a87a56';
+    ctx.fillRect(0, 14, 16, 2);
   });
 
   const villagerRobe = makePixelTexture(16, 302, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#5c3e26', '#66452b', '#4f3520']);
-    fillNoise(ctx, rand, ['#288246', '#329653'], 6, 0, 4, 16);
-    ctx.fillStyle = '#e0b34c';
-    ctx.fillRect(0, 10, 16, 2);
+    fillNoise(ctx, rand, ['#6b482d', '#755033', '#5c3c24', '#7f5738']);
+    // Center robe lapel & cloth fold shading
+    ctx.fillStyle = '#4a2f1c';
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(14, 0, 2, 16);
+    ctx.fillRect(7, 2, 2, 14);
+    // Leather belt + golden buckle
+    ctx.fillStyle = '#2e1f14';
+    ctx.fillRect(0, 9, 16, 2);
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(6, 9, 4, 2);
+  });
+
+  // ============== 6 NEW BIOME BLOCK TEXTURES ==============
+  const endStone = makePixelTexture(16, 501, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#dbd69e', '#cfc98f', '#e3dfa8', '#c4be82']);
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = rand() > 0.5 ? '#b3ac70' : '#edeab9';
+      ctx.fillRect(Math.floor(rand() * 14), Math.floor(rand() * 14), 2, 2);
+    }
+  });
+
+  const obsidian = makePixelTexture(16, 502, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#141021', '#1b152e', '#0e0b17', '#241b3d']);
+    for (let i = 0; i < 14; i++) {
+      ctx.fillStyle = rand() > 0.5 ? '#432d6b' : '#2e1f4d';
+      ctx.fillRect(Math.floor(rand() * 15), Math.floor(rand() * 15), 2, 1);
+    }
+  });
+
+  const purpur = makePixelTexture(16, 503, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#9b6ea8', '#a87ab5', '#8c6199', '#b588c2']);
+    ctx.fillStyle = '#5e3c69';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 8, 16, 1);
+    ctx.fillRect(8, 0, 1, 8);
+    ctx.fillRect(0, 8, 1, 8);
+  });
+
+  const netherBrick = makePixelTexture(16, 504, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#36181d', '#421e24', '#2b1317', '#4a2229']);
+    ctx.fillStyle = '#1c0b0e';
+    for (const y of [0, 4, 8, 12]) ctx.fillRect(0, y, 16, 1);
+    ctx.fillRect(7, 0, 1, 4);
+    ctx.fillRect(15, 4, 1, 4);
+    ctx.fillRect(5, 8, 1, 4);
+    ctx.fillRect(12, 12, 1, 4);
+  });
+
+  const netherrack = makePixelTexture(16, 505, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#6b2727', '#7a2f2f', '#591f1f', '#873636', '#4a1919']);
+  });
+
+  const lava = makePixelTexture(16, 506, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#ea580c', '#f97316', '#dc2626', '#fb923c']);
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = rand() > 0.4 ? '#fde047' : '#facc15';
+      ctx.fillRect(Math.floor(rand() * 14), Math.floor(rand() * 14), 2, 2);
+    }
+  });
+
+  const sand = makePixelTexture(16, 507, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#e3d096', '#d9c489', '#ebd9a2', '#cfba7e']);
+  });
+
+  const sandstone = makePixelTexture(16, 508, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#d9c282', '#e3cd8f', '#cfb674']);
+    ctx.fillStyle = '#b59d5e';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 6, 16, 1);
+    ctx.fillRect(0, 14, 16, 1);
+    ctx.fillStyle = '#f0dfa8';
+    ctx.fillRect(0, 1, 16, 1);
+  });
+
+  const cactus = makePixelTexture(16, 509, (ctx, rand) => {
+    for (let x = 0; x < 16; x++) {
+      const ridge = x % 4 === 0;
+      for (let y = 0; y < 16; y++) {
+        ctx.fillStyle = ridge ? '#1e5222' : rand() > 0.5 ? '#2f7d32' : '#3a8f3d';
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    ctx.fillStyle = '#0f2911';
+    for (let i = 0; i < 12; i++) ctx.fillRect((i * 5) % 15, (i * 3) % 15, 1, 1);
+  });
+
+  const snow = makePixelTexture(16, 510, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#eef6fc', '#e2effa', '#f7fbff', '#d6e7f5']);
+  });
+
+  const ice = makePixelTexture(16, 511, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#78b7e6', '#8ac4f0', '#6ba9d9', '#9ed1f7']);
+    ctx.fillStyle = '#e0f4ff';
+    ctx.fillRect(2, 2, 4, 1);
+    ctx.fillRect(3, 3, 2, 1);
+    ctx.fillRect(10, 10, 4, 1);
+  });
+
+  const spruceLeaves = makePixelTexture(16, 512, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#1a3d2b', '#224c36', '#143022', '#295940']);
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = '#e6f2fc';
+      ctx.fillRect(Math.floor(rand() * 15), Math.floor(rand() * 6), 2, 1);
+    }
+  });
+
+  const prismarine = makePixelTexture(16, 513, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#2e7872', '#388c85', '#25635e', '#459e96']);
+    ctx.fillStyle = '#1b4744';
+    ctx.fillRect(0, 5, 16, 1);
+    ctx.fillRect(0, 11, 16, 1);
+    ctx.fillRect(6, 0, 1, 5);
+    ctx.fillRect(11, 5, 1, 6);
+  });
+
+  const seaLantern = makePixelTexture(16, 514, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#9ee8e0', '#b5f5ee', '#82d6ce']);
+    fillNoise(ctx, rand, ['#e0fffc', '#ffffff'], 3, 3, 10, 10);
+    ctx.fillStyle = '#4ea89e';
+    ctx.fillRect(0, 0, 16, 1);
+    ctx.fillRect(0, 15, 16, 1);
+    ctx.fillRect(0, 0, 1, 16);
+    ctx.fillRect(15, 0, 1, 16);
+  });
+
+  const swampGrass = makePixelTexture(16, 515, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#3c542e', '#476136', '#314525', '#4f6b3d']);
+  });
+
+  const swampWater = makePixelTexture(16, 516, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#29473a', '#315445', '#213b30', '#386150']);
+    ctx.fillStyle = '#5f947c';
+    for (let i = 0; i < 6; i++) ctx.fillRect(Math.floor(rand() * 13), Math.floor(rand() * 16), 3, 1);
+  });
+
+  const redMushroom = makePixelTexture(16, 517, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#b91c1c', '#c72424', '#a61717']);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(2, 3, 3, 3);
+    ctx.fillRect(10, 2, 3, 2);
+    ctx.fillRect(6, 9, 4, 3);
+    ctx.fillRect(12, 11, 2, 2);
   });
 
   // Original Dungeons-styled Skeleton Skull & Ribcage textures
@@ -432,6 +609,23 @@ export function getVoxelTextures(): VoxelTextureSet {
     doorIron,
     water,
     torchWood,
+    endStone,
+    obsidian,
+    purpur,
+    netherBrick,
+    netherrack,
+    lava,
+    sand,
+    sandstone,
+    cactus,
+    snow,
+    ice,
+    spruceLeaves,
+    prismarine,
+    seaLantern,
+    swampGrass,
+    swampWater,
+    redMushroom,
     zombieFace,
     zombieFaceBase,
     zombieHeadSide,
@@ -441,6 +635,7 @@ export function getVoxelTextures(): VoxelTextureSet {
     zombieArm,
     zombieForearm,
     villagerFace,
+    villagerHeadSide,
     villagerRobe,
     skeletonFace,
     skeletonSkullSide,
@@ -449,4 +644,123 @@ export function getVoxelTextures(): VoxelTextureSet {
   };
 
   return cachedSet;
+}
+
+// =========================================================================
+// CACHED PROCEDURAL 16x16 PIXEL-SHADED MOB SKIN GENERATOR
+// Replaces flat solid colors on Villagers, Animals, Iron Golem & Wiki Mobs!
+// =========================================================================
+const dynamicSkinCache = new Map<string, THREE.CanvasTexture>();
+
+function shiftHex(hexNum: number, delta: number): string {
+  const r = Math.max(0, Math.min(255, ((hexNum >> 16) & 255) + delta));
+  const g = Math.max(0, Math.min(255, ((hexNum >> 8) & 255) + delta));
+  const b = Math.max(0, Math.min(255, (hexNum & 255) + delta));
+  return `rgb(${r},${g},${b})`;
+}
+
+export function getPixelShadedTexture(
+  baseHex: number,
+  style: 'cloth' | 'fur' | 'iron' | 'stone' | 'skin' = 'cloth',
+  seed = 777
+): THREE.CanvasTexture {
+  const key = `${baseHex}-${style}-${seed}`;
+  const hit = dynamicSkinCache.get(key);
+  if (hit) return hit;
+
+  const spread = style === 'iron' ? 14 : style === 'fur' ? 20 : style === 'stone' ? 18 : 13;
+  const pal = [
+    shiftHex(baseHex, -spread),
+    shiftHex(baseHex, -Math.round(spread * 0.45)),
+    shiftHex(baseHex, 0),
+    shiftHex(baseHex, Math.round(spread * 0.5)),
+    shiftHex(baseHex, spread),
+  ];
+
+  const tex = makePixelTexture(16, seed + (baseHex & 0xfff), (ctx, rand) => {
+    fillNoise(ctx, rand, pal);
+    if (style === 'cloth') {
+      // Subtle vertical cloth weave & darker hem edge
+      ctx.fillStyle = shiftHex(baseHex, -26);
+      ctx.fillRect(0, 0, 1, 16);
+      ctx.fillRect(15, 0, 1, 16);
+      ctx.fillRect(0, 14, 16, 2);
+      ctx.fillStyle = shiftHex(baseHex, 16);
+      ctx.fillRect(2, 1, 12, 1);
+    } else if (style === 'iron') {
+      // Riveted iron plate border & highlight bevel
+      ctx.fillStyle = shiftHex(baseHex, -28);
+      ctx.fillRect(0, 15, 16, 1);
+      ctx.fillRect(15, 0, 1, 16);
+      ctx.fillStyle = shiftHex(baseHex, 24);
+      ctx.fillRect(0, 0, 16, 1);
+      ctx.fillRect(0, 0, 1, 16);
+      ctx.fillStyle = shiftHex(baseHex, -34);
+      ctx.fillRect(2, 2, 1, 1);
+      ctx.fillRect(13, 2, 1, 1);
+      ctx.fillRect(2, 13, 1, 1);
+      ctx.fillRect(13, 13, 1, 1);
+    } else if (style === 'fur') {
+      // Organic pixel tufts
+      for (let i = 0; i < 16; i++) {
+        ctx.fillStyle = rand() > 0.5 ? shiftHex(baseHex, 22) : shiftHex(baseHex, -22);
+        ctx.fillRect(Math.floor(rand() * 14), Math.floor(rand() * 15), 2, 1);
+      }
+    }
+  });
+
+  dynamicSkinCache.set(key, tex);
+  return tex;
+}
+
+export function getVillagerProfessionRobeTexture(
+  robeHex: number,
+  apronHex: number,
+  hasBadge: boolean
+): THREE.CanvasTexture {
+  const key = `v-robe-${robeHex}-${apronHex}-${hasBadge}`;
+  const hit = dynamicSkinCache.get(key);
+  if (hit) return hit;
+
+  const tex = makePixelTexture(16, robeHex & 0xffff, (ctx, rand) => {
+    // Shaded robe base
+    fillNoise(ctx, rand, [
+      shiftHex(robeHex, -16),
+      shiftHex(robeHex, -6),
+      shiftHex(robeHex, 0),
+      shiftHex(robeHex, 12),
+    ]);
+    // Side shadow folds
+    ctx.fillStyle = shiftHex(robeHex, -32);
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(14, 0, 2, 16);
+    // Front stitched apron panel
+    fillNoise(
+      ctx,
+      rand,
+      [shiftHex(apronHex, -12), shiftHex(apronHex, 0), shiftHex(apronHex, 10)],
+      3,
+      2,
+      10,
+      13
+    );
+    ctx.fillStyle = shiftHex(apronHex, -28);
+    ctx.fillRect(3, 2, 1, 13);
+    ctx.fillRect(12, 2, 1, 13);
+    ctx.fillRect(3, 14, 10, 1);
+    // Leather belt + buckle + Emerald tier gem
+    if (hasBadge) {
+      ctx.fillStyle = '#261b12';
+      ctx.fillRect(0, 9, 16, 2);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(7, 9, 2, 2);
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(10, 8, 3, 3);
+      ctx.fillStyle = '#6ee7b7';
+      ctx.fillRect(11, 9, 1, 1);
+    }
+  });
+
+  dynamicSkinCache.set(key, tex);
+  return tex;
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getPixelShadedTexture } from '../textures/voxelTextures';
 
 function createSensesRing(colorHex: number, eyeY: number, radius = 1.15) {
   const g = new THREE.Group();
@@ -51,10 +52,10 @@ export function createIronGolemRig(scale = 1): IronGolemRig {
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  const ironLight = new THREE.MeshLambertMaterial({ color: 0xd9d4cc });
-  const ironMid = new THREE.MeshLambertMaterial({ color: 0xbcb5aa });
-  const ironDark = new THREE.MeshLambertMaterial({ color: 0x8c8478 });
-  const vineMat = new THREE.MeshLambertMaterial({ color: 0x4f7d3a });
+  const ironLight = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xd9d4cc, 'iron', 601) });
+  const ironMid = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xbcb5aa, 'iron', 602) });
+  const ironDark = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x8c8478, 'iron', 603) });
+  const vineMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x4f7d3a, 'fur', 604) });
   const eyeMat = new THREE.MeshLambertMaterial({
     color: 0xd94632,
     emissive: 0x8f1d14,
@@ -223,13 +224,13 @@ export function createPigRig(scale = 1): PigRig {
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  const pinkMain = new THREE.MeshLambertMaterial({ color: 0xf4a4b4 });
-  const pinkDark = new THREE.MeshLambertMaterial({ color: 0xd97d90 });
-  const snoutMat = new THREE.MeshLambertMaterial({ color: 0xf7b8c4 });
+  const pinkMain = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xf4a4b4, 'skin', 611) });
+  const pinkDark = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xd97d90, 'skin', 612) });
+  const snoutMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xf7b8c4, 'skin', 613) });
   const darkMat = new THREE.MeshLambertMaterial({ color: 0x241a1d });
   const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const saddleMat = new THREE.MeshLambertMaterial({ color: 0x854d27 });
-  const strapMat = new THREE.MeshLambertMaterial({ color: 0x4a2a14 });
+  const saddleMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x854d27, 'cloth', 614) });
+  const strapMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x4a2a14, 'cloth', 615) });
   const flashMats = [pinkMain, pinkDark, snoutMat];
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.94), pinkMain);
@@ -337,10 +338,10 @@ export function createCowRig(scale = 1): CowRig {
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  const brownMat = new THREE.MeshLambertMaterial({ color: 0x5c3d28 });
-  const whiteMat = new THREE.MeshLambertMaterial({ color: 0xebe6df });
-  const hornMat = new THREE.MeshLambertMaterial({ color: 0x9e9589 });
-  const snoutMat = new THREE.MeshLambertMaterial({ color: 0xc8b8a8 });
+  const brownMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x5c3d28, 'fur', 621) });
+  const whiteMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xebe6df, 'fur', 622) });
+  const hornMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x9e9589, 'stone', 623) });
+  const snoutMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xc8b8a8, 'skin', 624) });
   const udderMat = new THREE.MeshLambertMaterial({ color: 0xe6a1b0 });
   const darkMat = new THREE.MeshLambertMaterial({ color: 0x1a1512 });
   const flashMats = [brownMat, whiteMat, snoutMat];
@@ -436,9 +437,9 @@ export function createCatRig(scale = 1): CatRig {
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  const furOrange = new THREE.MeshLambertMaterial({ color: 0xeb8c34 });
-  const furStripe = new THREE.MeshLambertMaterial({ color: 0xb85b18 });
-  const furCream = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+  const furOrange = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xeb8c34, 'fur', 631) });
+  const furStripe = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xb85b18, 'fur', 632) });
+  const furCream = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xfef3c7, 'fur', 633) });
   const greenEye = new THREE.MeshLambertMaterial({
     color: 0x4ade80,
     emissive: 0x15803d,
@@ -574,8 +575,8 @@ export function createWolfRig(scale = 1): WolfRig {
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  const furLight = new THREE.MeshLambertMaterial({ color: 0xd8dee6 });
-  const furDark = new THREE.MeshLambertMaterial({ color: 0x9aa4b2 });
+  const furLight = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xd8dee6, 'fur', 641) });
+  const furDark = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x9aa4b2, 'fur', 642) });
   const noseMat = new THREE.MeshLambertMaterial({ color: 0x1e2229 });
   const eyeMat = new THREE.MeshLambertMaterial({ color: 0x161b24 });
   const collarMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });

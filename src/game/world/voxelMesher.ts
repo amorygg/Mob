@@ -11,11 +11,29 @@ export type BlockType =
   | 'dirt'
   | 'stone'
   | 'cobble'
+  | 'mossyCobble'
   | 'oakLog'
   | 'oakPlanks'
   | 'leaves'
   | 'water'
-  | 'torch';
+  | 'torch'
+  | 'endStone'
+  | 'obsidian'
+  | 'purpur'
+  | 'netherBrick'
+  | 'netherrack'
+  | 'lava'
+  | 'sand'
+  | 'sandstone'
+  | 'cactus'
+  | 'snow'
+  | 'ice'
+  | 'spruceLeaves'
+  | 'prismarine'
+  | 'seaLantern'
+  | 'swampGrass'
+  | 'swampWater'
+  | 'redMushroom';
 
 export interface VoxelGrid {
   sizeX: number;
@@ -43,12 +61,12 @@ export function createVoxelGrid(sizeX: number, sizeY: number, sizeZ: number): Vo
 
   const isOpaque = (x: number, y: number, z: number): boolean => {
     const b = get(x, y, z);
-    return b !== 'air' && b !== 'water' && b !== 'torch';
+    return b !== 'air' && b !== 'water' && b !== 'swampWater' && b !== 'torch';
   };
 
   const isSolid = (x: number, y: number, z: number): boolean => {
     const b = get(x, y, z);
-    return b !== 'air' && b !== 'water' && b !== 'torch';
+    return b !== 'air' && b !== 'water' && b !== 'swampWater' && b !== 'torch';
   };
 
   return { sizeX, sizeY, sizeZ, get, set, isOpaque, isSolid };
@@ -179,12 +197,48 @@ export function buildVoxelMeshGroup(
         return 'stone';
       case 'cobble':
         return 'cobble';
+      case 'mossyCobble':
+        return 'mossyCobble';
       case 'oakPlanks':
         return 'oakPlanks';
       case 'leaves':
         return 'leaves';
       case 'water':
         return 'water';
+      case 'endStone':
+        return 'endStone';
+      case 'obsidian':
+        return 'obsidian';
+      case 'purpur':
+        return 'purpur';
+      case 'netherBrick':
+        return 'netherBrick';
+      case 'netherrack':
+        return 'netherrack';
+      case 'lava':
+        return 'lava';
+      case 'sand':
+        return 'sand';
+      case 'sandstone':
+        return 'sandstone';
+      case 'cactus':
+        return 'cactus';
+      case 'snow':
+        return 'snow';
+      case 'ice':
+        return 'ice';
+      case 'spruceLeaves':
+        return 'spruceLeaves';
+      case 'prismarine':
+        return 'prismarine';
+      case 'seaLantern':
+        return 'seaLantern';
+      case 'swampGrass':
+        return 'swampGrass';
+      case 'swampWater':
+        return 'swampWater';
+      case 'redMushroom':
+        return 'redMushroom';
       default:
         return 'stone';
     }
@@ -234,8 +288,9 @@ export function buildVoxelMeshGroup(
           const nz = z + face.dir[2];
 
           const neighbor = grid.get(nx, ny, nz);
-          if (block === 'water') {
-            if (neighbor === 'water' || grid.isOpaque(nx, ny, nz)) continue;
+          const isLiquid = block === 'water' || block === 'swampWater';
+          if (isLiquid) {
+            if (neighbor === block || grid.isOpaque(nx, ny, nz)) continue;
           } else {
             if (grid.isOpaque(nx, ny, nz)) continue;
           }
@@ -243,16 +298,19 @@ export function buildVoxelMeshGroup(
           const texKey = resolveTexKey(block, face.faceKey);
           const bucket = getBucket(texKey);
           const baseVertex = bucket.positions.length / 3;
+          const isEmissive = block === 'lava' || block === 'seaLantern';
 
           for (let v = 0; v < 4; v++) {
             const c = face.corners[v];
-            const yOffset = block === 'water' && c[1] === 1 ? -0.15 : 0;
+            const yOffset = isLiquid && c[1] === 1 ? -0.15 : 0;
             bucket.positions.push(x + c[0], y + c[1] + yOffset, z + c[2]);
             bucket.normals.push(face.dir[0], face.dir[1], face.dir[2]);
             bucket.uvs.push(face.uvs[v][0], face.uvs[v][1]);
 
-            const ao = block === 'water' ? 0 : cornerAO(x, y, z, face.dir, c);
-            const shade = Math.max(0.22, face.shade * (1 - ao * 0.14) * ambientBrightness);
+            const ao = isLiquid || isEmissive ? 0 : cornerAO(x, y, z, face.dir, c);
+            const shade = isEmissive
+              ? 1.0
+              : Math.max(0.24, face.shade * (1 - ao * 0.14) * ambientBrightness);
             bucket.colors.push(shade, shade, shade);
           }
 
@@ -278,12 +336,12 @@ export function buildVoxelMeshGroup(
     geom.setAttribute('color', new THREE.Float32BufferAttribute(b.colors, 3));
     geom.setIndex(b.indices);
 
-    const isWater = texKey === 'water';
+    const isWater = texKey === 'water' || texKey === 'swampWater';
     const mat = new THREE.MeshBasicMaterial({
       map: textures[texKey],
       vertexColors: true,
       transparent: isWater,
-      opacity: isWater ? 0.78 : 1.0,
+      opacity: isWater ? 0.8 : 1.0,
     });
     const mesh = new THREE.Mesh(geom, mat);
     group.add(mesh);

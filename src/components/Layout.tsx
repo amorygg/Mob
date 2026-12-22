@@ -26,10 +26,10 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
   const navItems = [
     { to: '/', label: t.nav.home },
     { to: '/mobs', label: t.nav.catalog },
-    { to: '/mob/zombie', label: 'Zombie' },
-    { to: '/mob/skeleton', label: 'Skeleton' },
+    { to: '/arena/cave', label: '3D Cave' },
     { to: '/mob/zombie/siege', label: t.nav.siege },
     { to: '/quiz', label: t.nav.quiz },
+    { to: '/about', label: t.nav.about },
   ];
 
   const handleToggleDay = () => {
@@ -74,7 +74,11 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
 
           <nav className="flex flex-wrap items-center gap-1 sm:gap-1.5">
             {navItems.map((item) => {
-              const active = pathname === item.to;
+              const active =
+                pathname === item.to ||
+                (item.to === '/mobs' &&
+                  pathname.startsWith('/mob/') &&
+                  pathname !== '/mob/zombie/siege');
               return (
                 <Link
                   key={item.to}
