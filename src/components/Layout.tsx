@@ -49,8 +49,8 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
         heroTimeOfDay === 'day' ? 'voxel-bg-day' : 'voxel-bg-night'
       }`}
     >
-      {/* Top blocky navbar */}
-      <header className="sticky top-0 z-40 bg-[#101711]/95 backdrop-blur border-b-4 border-[#070a08]">
+      {/* Top Dungeons-styled navbar */}
+      <header className="sticky top-0 z-40 bg-[#070812]/92 backdrop-blur-md border-b-2 border-[#e8a848]/30">
         <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <Link
             to="/"
@@ -147,7 +147,7 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
       </main>
 
       {/* Required legal disclaimer footer on every page */}
-      <footer className="mt-auto border-t-4 border-[#070a08] bg-[#0b100c] py-5 px-4 text-center">
+      <footer className="mt-auto border-t-2 border-[#e8a848]/20 bg-[#05060d] py-5 px-4 text-center">
         <div className="max-w-5xl mx-auto space-y-1.5">
           <p className="font-pixel-ui text-[10px] sm:text-xs text-[#9cb397] tracking-wide">
             {t.footer.disclaimer}

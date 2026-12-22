@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 
 /**
- * 100% original procedural 16x16 pixel-art texture generator.
- * Uses NearestFilter + SRGBColorSpace for crisp, classic voxel pixels.
+ * Procedural 16x16 pixel-art texture generator styled after
+ * Minecraft Dungeons — Moody Torchlit Fantasy (rich contrast, mossy stone,
+ * deep obsidian undertones, glowing highlights, crisp NearestFilter).
  */
 
 type PixelDrawer = (ctx: CanvasRenderingContext2D, rand: () => number) => void;
@@ -53,6 +54,7 @@ export interface VoxelTextureSet {
   dirt: THREE.CanvasTexture;
   stone: THREE.CanvasTexture;
   cobble: THREE.CanvasTexture;
+  mossyCobble: THREE.CanvasTexture;
   oakLog: THREE.CanvasTexture;
   oakLogTop: THREE.CanvasTexture;
   oakPlanks: THREE.CanvasTexture;
@@ -61,14 +63,16 @@ export interface VoxelTextureSet {
   doorIron: THREE.CanvasTexture;
   water: THREE.CanvasTexture;
   torchWood: THREE.CanvasTexture;
-  // Original Zombie skin parts
+  // Dungeons-styled Zombie skin parts (head face without eyes/jaw so 3D eyes/jaw animate!)
   zombieFace: THREE.CanvasTexture;
+  zombieFaceBase: THREE.CanvasTexture;
   zombieHeadSide: THREE.CanvasTexture;
   zombieHeadTop: THREE.CanvasTexture;
   zombieShirt: THREE.CanvasTexture;
   zombiePants: THREE.CanvasTexture;
   zombieArm: THREE.CanvasTexture;
-  // Original Villager skin parts
+  zombieForearm: THREE.CanvasTexture;
+  // Villager skin parts
   villagerFace: THREE.CanvasTexture;
   villagerRobe: THREE.CanvasTexture;
 }
@@ -79,47 +83,44 @@ export function getVoxelTextures(): VoxelTextureSet {
   if (cachedSet) return cachedSet;
 
   const grassTop = makePixelTexture(16, 101, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#4c8a36', '#54963c', '#447d2f', '#5ca342', '#3f732b']);
-    // Subtle dark blades
-    for (let i = 0; i < 18; i++) {
-      ctx.fillStyle = rand() > 0.5 ? '#66b349' : '#376624';
+    fillNoise(ctx, rand, ['#2e6638', '#357540', '#275931', '#3e8249', '#214d2a']);
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = rand() > 0.5 ? '#4ea358' : '#1b3d22';
       ctx.fillRect(Math.floor(rand() * 16), Math.floor(rand() * 16), 1, 1);
     }
   });
 
   const dirt = makePixelTexture(16, 102, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#6e4d33', '#7a5639', '#61432b', '#825d3f']);
+    fillNoise(ctx, rand, ['#453129', '#4f382f', '#3b2922', '#594036']);
     for (let i = 0; i < 12; i++) {
-      ctx.fillStyle = rand() > 0.5 ? '#4f3521' : '#8f6c4e';
+      ctx.fillStyle = rand() > 0.5 ? '#2b1e19' : '#694e42';
       ctx.fillRect(Math.floor(rand() * 16), Math.floor(rand() * 16), 1, 1);
     }
   });
 
   const grassSide = makePixelTexture(16, 103, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#6e4d33', '#7a5639', '#61432b', '#825d3f']);
-    // Jagged grass overhang
+    fillNoise(ctx, rand, ['#453129', '#4f382f', '#3b2922', '#594036']);
     for (let x = 0; x < 16; x++) {
       const overhang = 3 + Math.floor(rand() * 3);
       for (let y = 0; y < overhang; y++) {
-        ctx.fillStyle = y === overhang - 1 ? '#396b27' : rand() > 0.45 ? '#54963c' : '#468031';
+        ctx.fillStyle = y === overhang - 1 ? '#1e4726' : rand() > 0.45 ? '#3b8045' : '#2d6636';
         ctx.fillRect(x, y, 1, 1);
       }
     }
   });
 
   const stone = makePixelTexture(16, 104, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#737875', '#7f8581', '#696e6b', '#878c89']);
-    // Horizontal strata cracks
+    fillNoise(ctx, rand, ['#3f4252', '#494d5e', '#363847', '#53586b']);
     for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = '#585c5a';
+      ctx.fillStyle = '#252733';
       ctx.fillRect(Math.floor(rand() * 12), Math.floor(rand() * 16), 3 + Math.floor(rand() * 3), 1);
     }
   });
 
   const cobble = makePixelTexture(16, 105, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#6d7270', '#7c827f', '#5e6361', '#89908c']);
-    // Original blocky stone mortar grid
-    ctx.fillStyle = '#3f4341';
+    fillNoise(ctx, rand, ['#3e4152', '#4a4e61', '#333645', '#555a70']);
+    // Deep Dungeons mortar lines
+    ctx.fillStyle = '#1e202b';
     for (let x = 0; x < 16; x++) {
       ctx.fillRect(x, 0, 1, 1);
       ctx.fillRect(x, 5, 1, 1);
@@ -137,8 +138,8 @@ export function getVoxelTextures(): VoxelTextureSet {
       ctx.fillRect(7, y, 1, 1);
       ctx.fillRect(15, y, 1, 1);
     }
-    // Highlights inside stones
-    ctx.fillStyle = '#9aa19d';
+    // Crisp bevel highlights on stone bricks
+    ctx.fillStyle = '#6c738f';
     ctx.fillRect(1, 1, 4, 1);
     ctx.fillRect(8, 1, 4, 1);
     ctx.fillRect(4, 6, 5, 1);
@@ -146,11 +147,28 @@ export function getVoxelTextures(): VoxelTextureSet {
     ctx.fillRect(9, 12, 5, 1);
   });
 
+  const mossyCobble = makePixelTexture(16, 115, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#3e4152', '#4a4e61', '#333645', '#555a70']);
+    ctx.fillStyle = '#1e202b';
+    for (let x = 0; x < 16; x++) {
+      ctx.fillRect(x, 0, 1, 1);
+      ctx.fillRect(x, 5, 1, 1);
+      ctx.fillRect(x, 11, 1, 1);
+    }
+    // Rich creeping emerald dungeon moss
+    for (let i = 0; i < 34; i++) {
+      const mx = Math.floor(rand() * 15);
+      const my = Math.floor(rand() * 15);
+      ctx.fillStyle = rand() > 0.45 ? '#2f6e3a' : '#418c4a';
+      ctx.fillRect(mx, my, 2, 1);
+    }
+  });
+
   const oakLog = makePixelTexture(16, 106, (ctx, rand) => {
     for (let x = 0; x < 16; x++) {
       const darkStripe = x % 4 === 0;
       for (let y = 0; y < 16; y++) {
-        const pal = darkStripe ? ['#422f1d', '#4c3621'] : ['#5e4329', '#6b4d30', '#543b24'];
+        const pal = darkStripe ? ['#291d19', '#30231e'] : ['#423026', '#4d382c', '#382820'];
         ctx.fillStyle = pal[Math.floor(rand() * pal.length)];
         ctx.fillRect(x, y, 1, 1);
       }
@@ -158,16 +176,16 @@ export function getVoxelTextures(): VoxelTextureSet {
   });
 
   const oakLogTop = makePixelTexture(16, 107, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#4c3621', '#593f27']);
-    fillNoise(ctx, rand, ['#9c7c52', '#a8875b', '#8f7048'], 2, 2, 12, 12);
-    ctx.strokeStyle = '#755936';
+    fillNoise(ctx, rand, ['#2e211b', '#382820']);
+    fillNoise(ctx, rand, ['#785d44', '#85684d', '#6b523b'], 2, 2, 12, 12);
+    ctx.strokeStyle = '#523e2c';
     ctx.lineWidth = 1;
     ctx.strokeRect(4.5, 4.5, 7, 7);
   });
 
   const oakPlanks = makePixelTexture(16, 108, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#9d7b49', '#a98550', '#917041', '#b08b55']);
-    ctx.fillStyle = '#694f2c';
+    fillNoise(ctx, rand, ['#6e5038', '#78583e', '#614630', '#826044']);
+    ctx.fillStyle = '#3d2a1c';
     for (let x = 0; x < 16; x++) {
       ctx.fillRect(x, 0, 1, 1);
       ctx.fillRect(x, 4, 1, 1);
@@ -181,162 +199,164 @@ export function getVoxelTextures(): VoxelTextureSet {
   });
 
   const leaves = makePixelTexture(16, 109, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#2c6121', '#367529', '#25521c', '#408531', '#1f4517']);
+    fillNoise(ctx, rand, ['#1c4529', '#235432', '#163821', '#2c663d', '#112c1a']);
     for (let i = 0; i < 20; i++) {
-      ctx.fillStyle = rand() > 0.4 ? '#4d963b' : '#183812';
+      ctx.fillStyle = rand() > 0.4 ? '#387d4a' : '#0e2415';
       ctx.fillRect(Math.floor(rand() * 16), Math.floor(rand() * 16), 2, 1);
     }
   });
 
   const doorWood = makePixelTexture(16, 110, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#7d5832', '#8a6239', '#704e2b']);
-    // Outer frame
-    ctx.fillStyle = '#4f351c';
+    fillNoise(ctx, rand, ['#66452a', '#734f31', '#593b23']);
+    ctx.fillStyle = '#362213';
     ctx.fillRect(0, 0, 16, 1);
     ctx.fillRect(0, 15, 16, 1);
     ctx.fillRect(0, 0, 1, 16);
     ctx.fillRect(15, 0, 1, 16);
-    // Inset window slats + crossbars
-    ctx.fillStyle = '#2a1c10';
+    ctx.fillStyle = '#1b120c';
     ctx.fillRect(3, 2, 4, 4);
     ctx.fillRect(9, 2, 4, 4);
-    ctx.fillStyle = '#5e4022';
+    ctx.fillStyle = '#4a311d';
     ctx.fillRect(2, 8, 12, 6);
-    ctx.fillStyle = '#8a6239';
+    ctx.fillStyle = '#734f31';
     ctx.fillRect(3, 9, 10, 4);
-    // Iron handle
-    ctx.fillStyle = '#c8d1cc';
+    ctx.fillStyle = '#e0b354';
     ctx.fillRect(12, 8, 2, 2);
   });
 
   const doorIron = makePixelTexture(16, 111, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#bfc7c4', '#cfd6d3', '#aeb6b3']);
-    ctx.fillStyle = '#6f7875';
+    fillNoise(ctx, rand, ['#9aa6b5', '#aab6c4', '#8a96a6']);
+    ctx.fillStyle = '#4e5866';
     ctx.fillRect(0, 0, 16, 1);
     ctx.fillRect(0, 15, 16, 1);
     ctx.fillRect(0, 0, 1, 16);
     ctx.fillRect(15, 0, 1, 16);
     ctx.fillRect(3, 2, 4, 4);
     ctx.fillRect(9, 2, 4, 4);
-    ctx.fillStyle = '#8b9491';
+    ctx.fillStyle = '#717d8c';
     ctx.fillRect(3, 9, 10, 4);
-    ctx.fillStyle = '#474f4c';
+    ctx.fillStyle = '#2d3540';
     ctx.fillRect(12, 8, 2, 2);
   });
 
   const water = makePixelTexture(16, 112, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#2364a8', '#2a70ba', '#1d5694', '#337ec9']);
-    ctx.fillStyle = '#6db3f2';
+    fillNoise(ctx, rand, ['#1a4f8a', '#215da1', '#154275', '#296cb8']);
+    ctx.fillStyle = '#6ec2ff';
     for (let i = 0; i < 8; i++) {
       ctx.fillRect(Math.floor(rand() * 13), Math.floor(rand() * 16), 3, 1);
     }
   });
 
   const torchWood = makePixelTexture(16, 113, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#5c3d22', '#6e4b2b', '#4d321b']);
-    fillNoise(ctx, rand, ['#ffae2b', '#ffe066', '#ff6e1a'], 0, 0, 16, 4);
+    fillNoise(ctx, rand, ['#472e1c', '#573923', '#3b2516']);
+    fillNoise(ctx, rand, ['#ff991f', '#ffe066', '#ff5514'], 0, 0, 16, 4);
   });
 
-  // Original Zombie Face (distinctive stitched/mossy brow + glowing chartreuse pupils + pixel teeth!)
-  const zombieFace = makePixelTexture(16, 201, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#4c8240', '#548c47', '#427337', '#5d964f']);
-    // Mossy dark hairline
-    fillNoise(ctx, rand, ['#2a4d24', '#31592a', '#23401e'], 0, 0, 16, 3);
-    ctx.fillStyle = '#2a4d24';
+  // Clean Zombie face base (for 3D articulated eyes, brows & hinged jaw!)
+  const zombieFaceBase = makePixelTexture(16, 201, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#40753c', '#478042', '#376634', '#4e8a48']);
+    // Mossy hairline
+    fillNoise(ctx, rand, ['#1e3d1e', '#244724', '#183018'], 0, 0, 16, 3);
+    ctx.fillStyle = '#1e3d1e';
     ctx.fillRect(2, 3, 3, 1);
     ctx.fillRect(11, 3, 3, 2);
-    // Forehead stitch scar (original character detail)
-    ctx.fillStyle = '#243d1f';
+    // Stitch scar across brow (original character motif)
+    ctx.fillStyle = '#172e17';
     ctx.fillRect(10, 4, 4, 1);
     ctx.fillRect(11, 3, 1, 3);
     ctx.fillRect(13, 3, 1, 3);
-    // Sunken eye sockets with glowing lime pupils
-    ctx.fillStyle = '#152113';
+    // Dark sunken sockets behind 3D animated eyes
+    ctx.fillStyle = '#0d170e';
     ctx.fillRect(2, 6, 4, 3);
     ctx.fillRect(10, 6, 4, 3);
-    ctx.fillStyle = '#b4ff69';
-    ctx.fillRect(3, 7, 2, 1);
-    ctx.fillRect(11, 7, 2, 1);
-    // Nose bridge
-    ctx.fillStyle = '#335c2c';
+    // Sculpted nose bridge shadow
+    ctx.fillStyle = '#294f28';
     ctx.fillRect(7, 8, 2, 2);
-    // Grinning undead mouth with 2 jagged pixel teeth
-    ctx.fillStyle = '#1b3018';
-    ctx.fillRect(4, 11, 8, 3);
-    ctx.fillStyle = '#d7e8c3';
+    // Dark mouth cavity behind hinged 3D jaw
+    ctx.fillStyle = '#101f11';
+    ctx.fillRect(4, 11, 8, 4);
+    // Upper teeth along top lip
+    ctx.fillStyle = '#dcebc8';
     ctx.fillRect(5, 11, 1, 1);
     ctx.fillRect(10, 11, 1, 1);
-    ctx.fillRect(8, 13, 1, 1);
+  });
+
+  // Legacy full face (for 2D icons/fallback)
+  const zombieFace = makePixelTexture(16, 201, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#40753c', '#478042', '#376634', '#4e8a48']);
+    fillNoise(ctx, rand, ['#1e3d1e', '#244724', '#183018'], 0, 0, 16, 3);
+    ctx.fillStyle = '#0d170e';
+    ctx.fillRect(2, 6, 4, 3);
+    ctx.fillRect(10, 6, 4, 3);
+    ctx.fillStyle = '#9dff4d';
+    ctx.fillRect(3, 7, 2, 1);
+    ctx.fillRect(11, 7, 2, 1);
+    ctx.fillStyle = '#101f11';
+    ctx.fillRect(4, 11, 8, 3);
   });
 
   const zombieHeadSide = makePixelTexture(16, 202, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#4c8240', '#548c47', '#427337', '#5d964f']);
-    fillNoise(ctx, rand, ['#2a4d24', '#31592a', '#23401e'], 0, 0, 16, 4);
-    ctx.fillStyle = '#2a4d24';
+    fillNoise(ctx, rand, ['#3d7039', '#457a40', '#346131', '#4c8546']);
+    fillNoise(ctx, rand, ['#1e3d1e', '#244724', '#183018'], 0, 0, 16, 4);
+    ctx.fillStyle = '#1e3d1e';
     ctx.fillRect(0, 4, 6, 2);
     ctx.fillRect(10, 4, 6, 1);
   });
 
   const zombieHeadTop = makePixelTexture(16, 203, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#2a4d24', '#335c2b', '#23401e', '#3b6932']);
+    fillNoise(ctx, rand, ['#1e3d1e', '#264a26', '#183018', '#2e572e']);
   });
 
-  // Original torn mossy-teal adventurer tunic
+  // Moody Dungeons tattered teal-slate tunic with bronze belt buckle
   const zombieShirt = makePixelTexture(16, 204, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#2a7d7b', '#236e6c', '#328c89', '#206160']);
-    // Tattered moss patches & dark belt
-    fillNoise(ctx, rand, ['#4c8240', '#3d6b33'], 2, 10, 4, 3);
-    fillNoise(ctx, rand, ['#1a4746', '#163d3c'], 10, 3, 4, 4);
-    ctx.fillStyle = '#3d2c1e';
+    fillNoise(ctx, rand, ['#205e66', '#1b5159', '#276d75', '#17454d']);
+    fillNoise(ctx, rand, ['#3d7039', '#2e592b'], 2, 9, 4, 3);
+    fillNoise(ctx, rand, ['#112f36', '#0e282e'], 10, 3, 4, 4);
+    ctx.fillStyle = '#2e211b';
     ctx.fillRect(0, 13, 16, 3);
-    ctx.fillStyle = '#b59d4a';
+    ctx.fillStyle = '#d9a441';
     ctx.fillRect(6, 13, 4, 2);
   });
 
   const zombiePants = makePixelTexture(16, 205, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#3a3c63', '#313357', '#454875', '#2c2e4d']);
-    // Muddy boots at bottom
-    fillNoise(ctx, rand, ['#2d2722', '#3b332c'], 0, 12, 16, 4);
+    fillNoise(ctx, rand, ['#2b2c4a', '#242540', '#343659', '#1f2038']);
+    fillNoise(ctx, rand, ['#241e1b', '#2e2622'], 0, 12, 16, 4);
   });
 
   const zombieArm = makePixelTexture(16, 206, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#4c8240', '#548c47', '#427337']);
-    // Torn sleeve at top
-    fillNoise(ctx, rand, ['#2a7d7b', '#236e6c', '#328c89'], 0, 0, 16, 6);
-    ctx.fillStyle = '#1b4f4d';
-    ctx.fillRect(0, 6, 16, 1);
+    fillNoise(ctx, rand, ['#40753c', '#478042', '#376634']);
+    fillNoise(ctx, rand, ['#205e66', '#1b5159', '#276d75'], 0, 0, 16, 8);
+    ctx.fillStyle = '#123338';
+    ctx.fillRect(0, 8, 16, 1);
   });
 
-  // Original Villager Face (friendly blocky explorer-merchant look)
+  const zombieForearm = makePixelTexture(16, 207, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#40753c', '#478042', '#376634', '#4e8a48']);
+    // Muddy/dark knuckle tips
+    fillNoise(ctx, rand, ['#2b5229', '#234221'], 0, 13, 16, 3);
+  });
+
   const villagerFace = makePixelTexture(16, 301, (ctx, rand) => {
     fillNoise(ctx, rand, ['#c99c77', '#d1a480', '#bf926d']);
-    // Warm hood/cap top
-    fillNoise(ctx, rand, ['#593b24', '#69462b'], 0, 0, 16, 3);
-    // Expressive eyebrows
-    ctx.fillStyle = '#472d1b';
+    fillNoise(ctx, rand, ['#4a301e', '#593b25'], 0, 0, 16, 3);
+    ctx.fillStyle = '#3b2416';
     ctx.fillRect(2, 5, 12, 1);
-    // Emerald-bright eyes
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(3, 6, 3, 2);
     ctx.fillRect(10, 6, 3, 2);
-    ctx.fillStyle = '#2d8f4e';
+    ctx.fillStyle = '#2d9954';
     ctx.fillRect(4, 6, 2, 2);
     ctx.fillRect(10, 6, 2, 2);
-    // Signature big nose block shaded
     ctx.fillStyle = '#b38460';
     ctx.fillRect(6, 8, 4, 4);
-    ctx.fillStyle = '#996d4d';
-    ctx.fillRect(6, 11, 4, 1);
-    // Calm mouth
     ctx.fillStyle = '#734d34';
     ctx.fillRect(5, 13, 6, 1);
   });
 
   const villagerRobe = makePixelTexture(16, 302, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#6e4b2e', '#785233', '#614126']);
-    // Green emerald sash
-    fillNoise(ctx, rand, ['#2d8a4b', '#369e57'], 6, 0, 4, 16);
-    ctx.fillStyle = '#d9b54a';
+    fillNoise(ctx, rand, ['#5c3e26', '#66452b', '#4f3520']);
+    fillNoise(ctx, rand, ['#288246', '#329653'], 6, 0, 4, 16);
+    ctx.fillStyle = '#e0b34c';
     ctx.fillRect(0, 10, 16, 2);
   });
 
@@ -346,6 +366,7 @@ export function getVoxelTextures(): VoxelTextureSet {
     dirt,
     stone,
     cobble,
+    mossyCobble,
     oakLog,
     oakLogTop,
     oakPlanks,
@@ -355,11 +376,13 @@ export function getVoxelTextures(): VoxelTextureSet {
     water,
     torchWood,
     zombieFace,
+    zombieFaceBase,
     zombieHeadSide,
     zombieHeadTop,
     zombieShirt,
     zombiePants,
     zombieArm,
+    zombieForearm,
     villagerFace,
     villagerRobe,
   };

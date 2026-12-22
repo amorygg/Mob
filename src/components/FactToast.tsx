@@ -8,7 +8,7 @@ export function FactToast() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-3 max-w-sm pointer-events-none">
+    <div className="fixed bottom-16 right-4 z-50 flex flex-col gap-3 max-w-sm pointer-events-none">
       {toasts.map((t) => {
         const Icon = t.kind === 'fact' ? BookOpen : t.kind === 'achievement' ? Trophy : Info;
         const accent =

@@ -116,27 +116,41 @@ export function ZombieViewer3D() {
 
       const mode = cfgRef.current.pose;
       if (mode === 'walk') {
-        zombie.leftLeg.rotation.x = Math.sin(t * 5.5) * 0.62;
-        zombie.rightLeg.rotation.x = -Math.sin(t * 5.5) * 0.62;
-        zombie.leftArm.rotation.x = -Math.PI * 0.44 + Math.sin(t * 3) * 0.08;
-        zombie.rightArm.rotation.x = -Math.PI * 0.44 - Math.sin(t * 3) * 0.08;
-        zombie.head.rotation.z = Math.sin(t * 2) * 0.06;
+        const stride = Math.sin(t * 5.5);
+        zombie.leftLeg.rotation.x = stride * 0.62;
+        zombie.rightLeg.rotation.x = -stride * 0.62;
+        zombie.leftShin.rotation.x = Math.max(0, -stride) * 0.55;
+        zombie.rightShin.rotation.x = Math.max(0, stride) * 0.55;
+        zombie.leftArm.rotation.x = -Math.PI * 0.44 + Math.sin(t * 3) * 0.09;
+        zombie.rightArm.rotation.x = -Math.PI * 0.44 - Math.sin(t * 3) * 0.09;
+        zombie.leftForearm.rotation.x = -0.35 + Math.cos(t * 3) * 0.08;
+        zombie.rightForearm.rotation.x = -0.35 - Math.cos(t * 3) * 0.08;
+        zombie.head.rotation.z = Math.sin(t * 2) * 0.08;
         zombie.setBurning(false);
+        zombie.updateExpression({ elapsed: t, angry: 0.25, jawOpen: 0.1 });
       } else if (mode === 'burn') {
         zombie.leftLeg.rotation.x = Math.sin(t * 14) * 0.45;
         zombie.rightLeg.rotation.x = -Math.sin(t * 14) * 0.45;
         zombie.leftArm.rotation.x = -Math.PI * 0.78 + Math.sin(t * 18) * 0.35;
         zombie.rightArm.rotation.x = -Math.PI * 0.78 + Math.cos(t * 18) * 0.35;
+        zombie.leftForearm.rotation.x = -0.5;
+        zombie.rightForearm.rotation.x = -0.5;
         zombie.head.rotation.z = Math.sin(t * 15) * 0.14;
         zombie.setBurning(true);
         zombie.updateFire(t);
+        zombie.updateExpression({ elapsed: t, angry: 0.95, jawOpen: 0.85 });
       } else {
         zombie.leftLeg.rotation.x = 0;
         zombie.rightLeg.rotation.x = 0;
-        zombie.leftArm.rotation.x = -Math.PI * 0.44 + Math.sin(t * 1.8) * 0.04;
-        zombie.rightArm.rotation.x = -Math.PI * 0.44 - Math.sin(t * 1.8) * 0.04;
-        zombie.head.rotation.z = Math.sin(t * 1.4) * 0.05;
+        zombie.leftShin.rotation.x = 0;
+        zombie.rightShin.rotation.x = 0;
+        zombie.leftArm.rotation.x = -Math.PI * 0.44 + Math.sin(t * 1.8) * 0.05;
+        zombie.rightArm.rotation.x = -Math.PI * 0.44 - Math.sin(t * 1.8) * 0.05;
+        zombie.leftForearm.rotation.x = -0.32;
+        zombie.rightForearm.rotation.x = -0.32;
+        zombie.head.rotation.z = Math.sin(t * 1.4) * 0.06;
         zombie.setBurning(false);
+        zombie.updateExpression({ elapsed: t, angry: 0.1, jawOpen: 0.05 });
       }
 
       zombie.setSensesVisible(cfgRef.current.senses);

@@ -525,10 +525,22 @@ export function MeetGamePage() {
             const mz = z.pos.z + dir.z * zSpeed * dt;
             if (!arena.isWalkableCollision(mx, z.pos.y, z.pos.z)) z.pos.x = mx;
             if (!arena.isWalkableCollision(z.pos.x, z.pos.y, mz)) z.pos.z = mz;
-            z.rig.leftLeg.rotation.x = Math.sin(elapsed * 7 + idx) * 0.55;
-            z.rig.rightLeg.rotation.x = -Math.sin(elapsed * 7 + idx) * 0.55;
+            const stride = Math.sin(elapsed * 7 + idx);
+            z.rig.leftLeg.rotation.x = stride * 0.58;
+            z.rig.rightLeg.rotation.x = -stride * 0.58;
+            z.rig.leftShin.rotation.x = Math.max(0, -stride) * 0.52;
+            z.rig.rightShin.rotation.x = Math.max(0, stride) * 0.52;
+            z.rig.leftArm.rotation.x = -Math.PI * 0.44 + Math.sin(elapsed * 5 + idx) * 0.1;
+            z.rig.rightArm.rotation.x = -Math.PI * 0.44 - Math.sin(elapsed * 5 + idx) * 0.1;
+            z.rig.leftForearm.rotation.x = -0.34;
+            z.rig.rightForearm.rotation.x = -0.34;
           }
 
+          z.rig.updateExpression({
+            elapsed,
+            angry: isBurning ? 0.95 : dist < 6 ? 0.65 : 0.25,
+            jawOpen: isBurning ? 0.75 : dist < 2.2 ? 0.5 : 0.08,
+          });
           z.rig.root.position.copy(z.pos);
           z.rig.root.lookAt(target.x, z.pos.y, target.z);
 

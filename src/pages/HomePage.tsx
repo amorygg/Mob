@@ -13,14 +13,29 @@ import {
   ChevronDown,
   RotateCcw,
   Skull,
-  Hand,
+  Flame,
+  Radar,
+  DoorOpen,
+  Shield,
+  Sparkles,
+  AlertTriangle,
+  Lock,
 } from 'lucide-react';
-import { FullscreenPovAmbush } from '../components/FullscreenPovAmbush';
+import { DungeonsBackdrop3D } from '../components/DungeonsBackdrop3D';
+import { DungeonsEdgeZombie3D } from '../components/DungeonsEdgeZombie3D';
 import { FactToast } from '../components/FactToast';
 import { useGameStore } from '../store/gameStore';
 import { useTranslation } from '../i18n/useTranslation';
 import { soundEngine } from '../game/audio/soundEngine';
 import zombieData from '../data/mobs/zombie.json';
+
+const UPCOMING_MOBS = [
+  { id: 'zombie', name: 'Zombie', role: 'Hostile · Undead', ready: true, accent: '#9dff4d' },
+  { id: 'creeper', name: 'Creeper', role: 'Hostile · Silent Fuse', ready: false, accent: '#4ade80' },
+  { id: 'enderman', name: 'Enderman', role: 'Neutral · Eye Contact', ready: false, accent: '#c084fc' },
+  { id: 'wolf', name: 'Wolf', role: 'Neutral · Pack AI', ready: false, accent: '#cbd5e1' },
+  { id: 'bee', name: 'Bee', role: 'Neutral · Pollinator', ready: false, accent: '#facc15' },
+];
 
 export function HomePage() {
   const { t, lang } = useTranslation();
@@ -32,16 +47,16 @@ export function HomePage() {
   const unlockedFacts = useGameStore((s) => s.unlockedFacts);
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
-  const incrementPokes = useGameStore((s) => s.incrementPokes);
-  const pokesCount = useGameStore((s) => s.pokesCount);
 
   const scrollProgressRef = useRef(0);
   const pokeTriggerRef = useRef(0);
-  const ambushSoundFiredRef = useRef(false);
+  const lastPeekEdgeRef = useRef<string>('right');
+  const jumpscareFiredRef = useRef(false);
 
   const [scrollPct, setScrollPct] = useState(0);
   const [attacked, setAttacked] = useState(false);
-  const [damageFlash, setDamageFlash] = useState(false);
+  const [scareFlash, setScareFlash] = useState(false);
+  const [peekBadge, setPeekBadge] = useState<'right' | 'top' | 'left' | 'none' | 'scare'>('right');
 
   useEffect(() => {
     const onScroll = () => {
@@ -50,25 +65,39 @@ export function HomePage() {
       scrollProgressRef.current = p;
       setScrollPct(p);
 
-      // Fire jump-attack SFX & red hit flash when crossing 0.76
-      if (p >= 0.76 && !ambushSoundFiredRef.current) {
-        ambushSoundFiredRef.current = true;
-        soundEngine.playZombieGroan(0.72);
-        soundEngine.playHit();
-        setDamageFlash(true);
-        setTimeout(() => setDamageFlash(false), 380);
-        unlockAchievement(
-          'ambushed-by-zombie',
-          lang === 'id' ? 'Disergap Zombi!' : 'Ambushed in the Dark',
-          lang === 'id'
-            ? 'Kamu berjalan terlalu dekat ke Zombi yang mengintip!'
-            : 'You walked straight into the side-peeking Zombie!'
-        );
-      } else if (p < 0.55) {
-        ambushSoundFiredRef.current = false;
+      // Track active peek edge for subtle rustle sound & badge
+      let edge: 'right' | 'top' | 'left' | 'none' | 'scare' = 'none';
+      if (p < 0.19) edge = 'right';
+      else if (p >= 0.23 && p <= 0.45) edge = 'top';
+      else if (p >= 0.50 && p <= 0.71) edge = 'left';
+      else if (p >= 0.87) edge = 'scare';
+
+      if (edge !== lastPeekEdgeRef.current) {
+        if (edge === 'top' || edge === 'left') {
+          soundEngine.playPeekRustle();
+        }
+        lastPeekEdgeRef.current = edge;
+        setPeekBadge(edge);
       }
 
-      setAttacked(p >= 0.89);
+      // Trigger full Jumpscare SFX + crimson shake when hitting bottom threshold
+      if (p >= 0.88 && !jumpscareFiredRef.current) {
+        jumpscareFiredRef.current = true;
+        soundEngine.playJumpscare();
+        setScareFlash(true);
+        setTimeout(() => setScareFlash(false), 550);
+        unlockAchievement(
+          'dungeon-jumpscare',
+          lang === 'id' ? 'Korban Jumpscare Dungeon!' : 'Jumpscared in the Dark',
+          lang === 'id'
+            ? 'Kamu menggulir sampai dasar dan disergap Zombi!'
+            : 'You scrolled all the way to the bottom and survived the Zombie jumpscare!'
+        );
+      } else if (p < 0.72) {
+        jumpscareFiredRef.current = false;
+      }
+
+      setAttacked(p >= 0.93);
     };
 
     onScroll();
@@ -79,31 +108,12 @@ export function HomePage() {
   const handleToggleDay = () => {
     const nextIsDay = heroTimeOfDay === 'night';
     toggleHeroTimeOfDay();
+    pokeTriggerRef.current += 1;
     if (nextIsDay) {
       soundEngine.playBurnSizzle();
       unlockFact('sunlight-burn');
     } else {
-      soundEngine.playZombieGroan(0.95);
-    }
-  };
-
-  const handlePoke = () => {
-    if (attacked) return;
-    pokeTriggerRef.current += 1;
-    incrementPokes();
-    if (heroTimeOfDay === 'day') {
-      soundEngine.playBurnSizzle();
-    } else {
-      soundEngine.playZombieGroan(0.88 + Math.random() * 0.3);
-    }
-    if (pokesCount + 1 >= 3) {
-      unlockAchievement(
-        'dont-poke-zombie',
-        lang === 'id' ? 'Jangan Colek Zombi' : "Don't Poke the Lurker",
-        lang === 'id'
-          ? 'Kamu menyenggol Zombi yang mengintip 3 kali!'
-          : 'You poked the side-peeking Zombie 3 times!'
-      );
+      soundEngine.playZombieGroan(0.92);
     }
   };
 
@@ -112,298 +122,478 @@ export function HomePage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const jumpToBottom = () => {
-    soundEngine.playZombieGroan(0.85);
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
-  };
-
-  // Hearts drop dramatically during the jump attack (scroll 0.72 -> 0.89)
-  const heartsRemaining =
-    scrollPct < 0.74 ? 10 : scrollPct < 0.82 ? 4 : scrollPct < 0.88 ? 1 : 0;
-
-  // Dynamic first-person story caption based on scroll depth
-  const getStoryCaption = () => {
-    if (heroTimeOfDay === 'day' && scrollPct < 0.35) {
-      return lang === 'id'
-        ? 'HISSS! Zombi di balik pilar terbakar sinar matahari!'
-        : 'HISSS! The Zombie behind the pillar is burning in daylight!';
-    }
-    if (scrollPct < 0.25) {
-      return lang === 'id'
-        ? 'Psst... lihat ke sisi kanan pilar. Ada yang mengintip.'
-        : 'Psst... look at the right pillar. Something is peeking at you.';
-    }
-    if (scrollPct < 0.54) {
-      return lang === 'id'
-        ? 'Ia mulai melangkah keluar... Zombi bisa menciummu dari 40 blok.'
-        : 'It is stepping out... Zombies can detect you from 40 blocks away.';
-    }
-    if (scrollPct < 0.74) {
-      return lang === 'id' ? 'IA MELIHATMU! AWAS!!' : 'IT LOCKED ONTO YOU!! WATCH OUT!!';
-    }
-    return lang === 'id' ? 'GRRAAAAH!!' : 'GRRAAAAH!!';
-  };
+  const factPercent = Math.round((unlockedFacts.length / zombieData.funFacts.length) * 100);
 
   return (
-    <div className="relative bg-[#09111c] text-[#e8f5e3]">
-      {/* 330vh scrollable track driving the fullscreen POV ambush */}
-      <div className="relative h-[330vh]">
-        {/* FULLSCREEN STICKY POV VIEWPORT */}
-        <div className="sticky top-0 h-screen w-full overflow-hidden">
-          <FullscreenPovAmbush
-            scrollProgressRef={scrollProgressRef}
-            isDay={heroTimeOfDay === 'day'}
-            onPoke={handlePoke}
-            pokeTriggerRef={pokeTriggerRef}
-          />
+    <div
+      className={`relative min-h-screen text-[#edf2f8] ${
+        scareFlash ? 'animate-jumpscare-shake' : ''
+      }`}
+    >
+      {/* LAYER 0: Fixed 3D Minecraft Dungeons Moody Fantasy Ruins & Embers */}
+      <DungeonsBackdrop3D scrollProgressRef={scrollProgressRef} isDay={heroTimeOfDay === 'day'} />
 
-          {/* Subtle Minecraft POV crosshair (hidden once attacked overlay takes over) */}
-          {!attacked && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
-              <div className="w-5 h-5 relative opacity-80">
-                <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-white -translate-y-1/2 shadow" />
-                <div className="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white -translate-x-1/2 shadow" />
-              </div>
+      {/* LAYER 30: Fixed Transparent 3D Multi-Jointed Zombie Peeking from Right -> Top -> Left -> Jumpscare! */}
+      <DungeonsEdgeZombie3D
+        scrollProgressRef={scrollProgressRef}
+        isDay={heroTimeOfDay === 'day'}
+        pokeTriggerRef={pokeTriggerRef}
+      />
+
+      {/* Crimson flash & dread vignette overlay */}
+      <div
+        className="fixed inset-0 z-20 pointer-events-none transition-opacity duration-300"
+        style={{
+          background: scareFlash
+            ? 'radial-gradient(circle, rgba(210, 20, 20, 0.55) 10%, rgba(110, 4, 4, 0.92) 100%)'
+            : scrollPct > 0.78
+              ? `radial-gradient(circle, rgba(12, 6, 18, 0.25) 25%, rgba(70, 5, 10, ${Math.min(
+                  0.85,
+                  (scrollPct - 0.78) * 4.5
+                )}) 100%)`
+              : 'radial-gradient(circle, transparent 52%, rgba(5, 6, 14, 0.72) 100%)',
+        }}
+      />
+
+      {/* FLOATING DUNGEONS NAVBAR */}
+      <header className="fixed top-0 inset-x-0 z-40 bg-[#070812]/80 backdrop-blur-md border-b border-[#e8a848]/25">
+        <div className="max-w-6xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <Link to="/" onClick={respawnTop} className="flex items-center gap-2.5 group">
+            <img
+              src="/favicon.svg"
+              alt="mob.my.id"
+              className="w-8 h-8 border-2 border-[#e8a848]/70 shadow-lg group-hover:scale-110 transition-transform"
+            />
+            <div className="leading-none">
+              <span className="font-pixel-title text-sm sm:text-base text-[#9dff4d] pixel-shadow-sm block">
+                mob.my.id
+              </span>
+              <span className="font-pixel-ui text-[10px] text-[#e8a848] tracking-widest">
+                DUNGEONS · ZOMBIE EDITION
+              </span>
             </div>
-          )}
+          </Link>
 
-          {/* Crimson attack flash vignette during jump-attack lunge */}
-          <div
-            className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-200"
-            style={{
-              background:
-                damageFlash || scrollPct >= 0.75
-                  ? `radial-gradient(circle, rgba(160,15,15,${
-                      attacked ? 0.58 : Math.min(0.45, (scrollPct - 0.72) * 2.5)
-                    }) 20%, rgba(90,5,5,${attacked ? 0.88 : 0.72}) 100%)`
-                  : 'radial-gradient(circle, transparent 58%, rgba(4, 8, 12, 0.58) 100%)',
-            }}
-          />
+          <nav className="hidden md:flex items-center gap-1.5">
+            <Link to="/mob/zombie/pov" className="mc-btn mc-btn-green px-3 py-1.5 text-[11px]">
+              {t.nav.pov}
+            </Link>
+            <Link to="/mob/zombie/meet" className="mc-btn mc-btn-amber px-3 py-1.5 text-[11px]">
+              {t.nav.meet}
+            </Link>
+            <Link to="/mob/zombie" className="mc-btn mc-btn-stone px-3 py-1.5 text-[11px]">
+              {t.nav.mobBook}
+            </Link>
+            <Link to="/quiz" className="mc-btn mc-btn-stone px-3 py-1.5 text-[11px]">
+              {t.nav.quiz}
+            </Link>
+          </nav>
 
-          {/* FLOATING TOP OVERLAY NAVBAR (keeps the POV truly fullscreen!) */}
-          <header className="absolute top-0 inset-x-0 z-30 px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-black/75 via-black/35 to-transparent">
-            <div className="flex items-center gap-2.5">
-              <img
-                src="/favicon.svg"
-                alt="mob.my.id"
-                className="w-8 h-8 border-2 border-[#080c08] shadow"
-              />
-              <div className="leading-none">
-                <span className="font-pixel-title text-sm sm:text-base text-[#9bff66] pixel-shadow-sm block">
-                  mob.my.id
-                </span>
-                <span className="font-pixel-ui text-[10px] text-[#9ec497]">
-                  ZOMBIE EDITION · POV
-                </span>
-              </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={handleToggleDay}
+              className="mc-btn mc-btn-stone px-2.5 py-1.5 text-xs"
+              title={heroTimeOfDay === 'night' ? t.hero.toggleSun : t.hero.toggleNight}
+            >
+              {heroTimeOfDay === 'night' ? (
+                <Sun className="w-3.5 h-3.5 text-[#ffd866]" />
+              ) : (
+                <Moon className="w-3.5 h-3.5 text-[#93c5fd]" />
+              )}
+            </button>
+            <button
+              onClick={() => {
+                soundEngine.playClick();
+                setLang(lang === 'en' ? 'id' : 'en');
+              }}
+              className="mc-btn mc-btn-stone px-2 py-1.5 text-xs"
+            >
+              <Globe className="w-3.5 h-3.5" />
+              {lang.toUpperCase()}
+            </button>
+            <button
+              onClick={() => toggleSound()}
+              className="mc-btn mc-btn-stone px-2 py-1.5 text-xs"
+            >
+              {soundEnabled ? (
+                <Volume2 className="w-3.5 h-3.5 text-[#9dff4d]" />
+              ) : (
+                <VolumeX className="w-3.5 h-3.5 text-[#f87171]" />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Subtle corner motion tracker pill (hints where the Zombie is lurking!) */}
+      {!attacked && peekBadge !== 'none' && (
+        <div className="fixed bottom-4 left-4 z-40 hidden sm:flex items-center gap-2 px-3 py-1.5 bg-[#0b0d19]/85 border border-[#9dff4d]/40 text-xs font-pixel-ui text-[#b8ff7a] backdrop-blur">
+          <span className="w-2 h-2 rounded-full bg-[#9dff4d] animate-ping" />
+          {peekBadge === 'right' && (lang === 'id' ? 'Sesuatu mengintip di KANAN...' : 'Movement on your RIGHT...')}
+          {peekBadge === 'top' && (lang === 'id' ? 'Lihat ke ATAS...' : 'Look UP at the ceiling...')}
+          {peekBadge === 'left' && (lang === 'id' ? 'Ia pindah ke KIRI...' : 'Now creeping from the LEFT...')}
+          {peekBadge === 'scare' && (lang === 'id' ? 'DI BELAKANGMU!!' : 'RIGHT IN FRONT OF YOU!!')}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* EDITORIAL LANDING CONTENT (Scrolls cleanly between 3D Backdrop & Edge Zombie) */}
+      {/* ===================================================================== */}
+      <main className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6">
+        {/* SECTION 1: HERO — WHAT IS A MOB? (Zombie peeks from RIGHT edge!) */}
+        <section className="min-h-screen flex flex-col justify-center pt-24 pb-16">
+          <div className="dungeons-card p-6 sm:p-10 space-y-6 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#18291d] border border-[#9dff4d]/50 font-pixel-ui text-[11px] text-[#9dff4d]">
+              <Sparkles className="w-3.5 h-3.5" />
+              {lang === 'id' ? 'ENSIKLOPEDIA & GAME 3D VOXEL' : 'INTERACTIVE 3D MOB CODEX'}
             </div>
 
-            <nav className="hidden md:flex items-center gap-1.5">
-              <Link to="/mob/zombie/pov" className="mc-btn mc-btn-green px-2.5 py-1 text-[11px]">
-                {t.nav.pov}
-              </Link>
-              <Link to="/mob/zombie/meet" className="mc-btn mc-btn-amber px-2.5 py-1 text-[11px]">
-                {t.nav.meet}
-              </Link>
-              <Link to="/mob/zombie" className="mc-btn mc-btn-stone px-2.5 py-1 text-[11px]">
-                {t.nav.mobBook}
-              </Link>
-              <Link to="/quiz" className="mc-btn mc-btn-stone px-2.5 py-1 text-[11px]">
-                {t.nav.quiz}
-              </Link>
-            </nav>
+            <h1 className="font-pixel-title text-2xl sm:text-4xl leading-snug text-white pixel-shadow">
+              {lang === 'id' ? 'APA ITU MOB?' : 'WHAT IS A MOB?'}
+            </h1>
 
-            <div className="flex items-center gap-1.5">
-              <button
-                onClick={handleToggleDay}
-                className="mc-btn mc-btn-stone px-2.5 py-1 text-xs"
-                title={heroTimeOfDay === 'night' ? t.hero.toggleSun : t.hero.toggleNight}
+            <p className="text-base sm:text-lg text-[#d2dced] leading-relaxed">
+              {lang === 'id' ? (
+                <>
+                  Singkatan dari <strong className="text-[#ffd479]">Mobile Entity</strong> — mob
+                  adalah setiap makhluk hidup bergaya blok yang menghuni dunia voxel. Mereka bukan
+                  sekadar pajangan: setiap mob memiliki <strong className="text-[#9dff4d]">penglihatan,
+                  kebiasaan, kecerdasan buatan (AI), dan kelemahan</strong> sendiri.
+                </>
+              ) : (
+                <>
+                  Short for <strong className="text-[#ffd479]">Mobile Entity</strong> — a mob is any
+                  living, roaming, flying, or stalking creature inside a blocky voxel world. They
+                  aren&apos;t just decorations: every mob has its own{' '}
+                  <strong className="text-[#9dff4d]">eye height, AI instincts, senses, and weaknesses</strong>.
+                </>
+              )}
+            </p>
+
+            <p className="text-sm sm:text-base text-[#98a8c7]">
+              {lang === 'id'
+                ? 'Di mob.my.id, kamu tidak hanya membaca tentang mereka — kamu bisa masuk ke sudut pandang mata mereka, atau menghadapi mereka langsung di arena 3D. (Psst… perhatikan pinggir layar saat kamu scroll.)'
+                : 'On mob.my.id, you don’t just read about them — you step behind their eyes in 3D POV or face them head-on. (Psst… keep an eye on the screen edges as you scroll.)'}
+            </p>
+
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link
+                to="/mob/zombie/pov"
+                onClick={() => soundEngine.playZombieGroan(0.95)}
+                className="mc-btn mc-btn-green px-4 py-3 text-xs sm:text-sm"
               >
-                {heroTimeOfDay === 'night' ? (
-                  <Sun className="w-3.5 h-3.5 text-[#ffd866]" />
-                ) : (
-                  <Moon className="w-3.5 h-3.5 text-[#93c5fd]" />
-                )}
-              </button>
-              <button
-                onClick={() => {
-                  soundEngine.playClick();
-                  setLang(lang === 'en' ? 'id' : 'en');
-                }}
-                className="mc-btn mc-btn-stone px-2 py-1 text-xs"
+                <Eye className="w-4 h-4" />
+                {t.hero.ctaPov}
+              </Link>
+              <Link
+                to="/mob/zombie/meet"
+                onClick={() => soundEngine.playSwordSwing()}
+                className="mc-btn mc-btn-amber px-4 py-3 text-xs sm:text-sm"
               >
-                <Globe className="w-3.5 h-3.5" />
-                {lang.toUpperCase()}
-              </button>
-              <button
-                onClick={() => toggleSound()}
-                className="mc-btn mc-btn-stone px-2 py-1 text-xs"
+                <Swords className="w-4 h-4" />
+                {t.hero.ctaMeet}
+              </Link>
+              <Link
+                to="/mob/zombie"
+                onClick={() => soundEngine.playClick()}
+                className="mc-btn mc-btn-stone px-4 py-3 text-xs sm:text-sm"
               >
-                {soundEnabled ? (
-                  <Volume2 className="w-3.5 h-3.5 text-[#9bff66]" />
-                ) : (
-                  <VolumeX className="w-3.5 h-3.5 text-[#f87171]" />
-                )}
-              </button>
+                <BookOpen className="w-4 h-4" />
+                {t.hero.ctaBook}
+              </Link>
             </div>
-          </header>
+          </div>
 
-          {/* IN-WORLD POV HUD (Visible while peeking & walking before final death/attacked screen) */}
-          {!attacked && (
-            <>
-              {/* Story Caption Banner */}
-              <div className="pointer-events-none absolute top-20 left-1/2 -translate-x-1/2 z-20 w-full max-w-xl px-4 text-center">
-                <div
-                  className={`inline-block px-4 py-2 border-2 border-[#080d09] font-pixel-ui text-xs sm:text-sm shadow-xl transition-colors ${
-                    scrollPct >= 0.54
-                      ? 'bg-[#8f1d1d]/92 text-[#ffe5e5]'
-                      : 'bg-black/72 text-[#b4ff69]'
-                  }`}
-                >
-                  {getStoryCaption()}
-                </div>
+          <div className="mt-10 flex items-center gap-2 text-xs font-pixel-ui text-[#e8a848] animate-bounce">
+            <ChevronDown className="w-4 h-4" />
+            {lang === 'id'
+              ? 'Scroll ke bawah untuk mempelajari jenis Mob...'
+              : 'Scroll down to explore the Mob Codex...'}
+          </div>
+        </section>
+
+        {/* SECTION 2: THE 3 CLASSES OF MOBS (Zombie drops upside-down from TOP edge!) */}
+        <section className="min-h-screen flex flex-col justify-center py-20 space-y-6">
+          <div className="space-y-2 max-w-2xl">
+            <span className="font-pixel-ui text-xs text-[#e8a848] tracking-widest">
+              CHAPTER 01 · CLASSIFICATION
+            </span>
+            <h2 className="font-pixel-title text-xl sm:text-2xl text-white pixel-shadow-sm">
+              {lang === 'id' ? '3 KELOMPOK BESAR MOB' : 'THE 3 CLASSES OF MOBS'}
+            </h2>
+            <p className="text-base text-[#b7c4db]">
+              {lang === 'id'
+                ? 'Setiap mob dikelompokkan berdasarkan bagaimana mereka bereaksi ketika melihat pemain.'
+                : 'Every creature in a voxel world falls into one of three behavioral archetypes depending on how it reacts to you.'}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Passive */}
+            <div className="dungeons-card p-5 space-y-3">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-[#1b3626] border border-[#4ade80]/50 font-pixel-ui text-[10px] text-[#86efac]">
+                <Shield className="w-3.5 h-3.5" /> PASSIVE
               </div>
-
-              {/* Bottom Minecraft-style Hearts + Scroll Down Prompt */}
-              <div className="absolute bottom-5 inset-x-0 z-20 px-4 flex flex-col items-center gap-3">
-                {/* Hearts Bar */}
-                <div className="flex items-center gap-1 bg-black/65 border-2 border-[#0a0f0b] px-3 py-1.5">
-                  {Array.from({ length: 10 }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className={`inline-block w-3.5 h-3.5 border border-black transition-colors ${
-                        idx < heartsRemaining ? 'bg-[#e63946]' : 'bg-[#2a2424]'
-                      }`}
-                    />
-                  ))}
-                  <span className="ml-2 font-pixel-ui text-[11px] text-[#ffb3ba]">
-                    {heartsRemaining * 2}/20
-                  </span>
-                </div>
-
-                {/* Action + Scroll Indicator */}
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <button onClick={handlePoke} className="mc-btn mc-btn-stone px-3 py-1.5 text-xs">
-                    <Hand className="w-3.5 h-3.5" /> {t.hero.pokeBtn}
-                  </button>
-                  <button
-                    onClick={jumpToBottom}
-                    className="mc-btn mc-btn-green px-4 py-1.5 text-xs animate-bounce"
-                  >
-                    <ChevronDown className="w-4 h-4" />
-                    {lang === 'id'
-                      ? 'Scroll ke bawah untuk mendekat...'
-                      : 'Scroll down to walk closer...'}
-                  </button>
-                </div>
-
-                {/* Scroll Progress Bar */}
-                <div className="w-48 h-2 bg-black/70 border border-[#3d543f] overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-75 ${
-                      scrollPct >= 0.72 ? 'bg-[#ff4242]' : 'bg-[#78e055]'
-                    }`}
-                    style={{ width: `${Math.round(scrollPct * 100)}%` }}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          {/* ============================================================== */}
-          {/* "YOU HAVE BEEN ATTACKED BY A ZOMBIE!" FULLSCREEN OVERLAY       */}
-          {/* ============================================================== */}
-          <div
-            className={`absolute inset-0 z-30 flex flex-col items-center justify-between p-4 sm:p-6 pt-20 transition-all duration-300 ${
-              attacked
-                ? 'opacity-100 pointer-events-auto bg-[#4a0909]/70 backdrop-blur-[3px]'
-                : 'opacity-0 pointer-events-none'
-            }`}
-          >
-            <div />
-
-            <div className="max-w-2xl w-full text-center space-y-5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#290808]/90 border-2 border-[#ff5959] font-pixel-ui text-xs text-[#ffb8b8]">
-                <Skull className="w-4 h-4 text-[#ff6666]" />
-                {lang === 'id' ? 'SERGAPAN ZOMBI!' : 'AMBUSHED!'}
-              </div>
-
-              <h1 className="font-pixel-title text-2xl sm:text-4xl leading-snug text-[#ff6b6b] pixel-shadow">
-                {lang === 'id'
-                  ? 'KAMU TELAH DISERANG OLEH ZOMBI!'
-                  : 'YOU HAVE BEEN ATTACKED BY A ZOMBIE!'}
-              </h1>
-
-              <p className="text-xl sm:text-2xl text-[#ffe8e8] pixel-shadow-sm max-w-xl mx-auto">
-                {lang === 'id'
-                  ? 'Zombi yang mengintip dari samping menerkammu di kegelapan. Sekarang pilih langkahmu:'
-                  : 'The Zombie peeking from the side ambushed you in the dark. Choose what happens next:'}
+              <h3 className="font-pixel-ui text-base text-white">Peaceful Wanderers</h3>
+              <p className="text-sm text-[#b9c7de] leading-relaxed">
+                Never attack players — even when provoked. Examples include Cows, Chickens, Pigs,
+                and Villagers who trade and shelter indoors at dusk.
               </p>
-
-              {/* Main Game Mode Choices */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 max-w-xl mx-auto">
-                <Link
-                  to="/mob/zombie/pov"
-                  onClick={() => soundEngine.playZombieGroan(0.95)}
-                  className="mc-btn mc-btn-green py-3.5 px-4 text-xs sm:text-sm"
-                >
-                  <Eye className="w-4 h-4" />
-                  {t.hero.ctaPov}
-                </Link>
-
-                <Link
-                  to="/mob/zombie/meet"
-                  onClick={() => soundEngine.playSwordSwing()}
-                  className="mc-btn mc-btn-amber py-3.5 px-4 text-xs sm:text-sm"
-                >
-                  <Swords className="w-4 h-4" />
-                  {lang === 'id' ? 'Lawan Balik (Temui Zombi)' : 'Fight Back (Meet Zombie)'}
-                </Link>
-
-                <Link
-                  to="/mob/zombie"
-                  onClick={() => soundEngine.playClick()}
-                  className="mc-btn mc-btn-stone py-3 px-4 text-xs"
-                >
-                  <BookOpen className="w-4 h-4" />
-                  {t.hero.ctaBook} ({unlockedFacts.length}/{zombieData.funFacts.length})
-                </Link>
-
-                <Link
-                  to="/quiz"
-                  onClick={() => soundEngine.playClick()}
-                  className="mc-btn mc-btn-stone py-3 px-4 text-xs"
-                >
-                  <Brain className="w-4 h-4" />
-                  {t.nav.quiz}
-                </Link>
-              </div>
-
-              <div className="pt-1">
-                <button
-                  onClick={respawnTop}
-                  className="mc-btn mc-btn-danger px-5 py-2.5 text-xs"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  {lang === 'id' ? 'Respawn (Ulangi dari Atas)' : 'Respawn (Replay Ambush)'}
-                </button>
-              </div>
             </div>
 
-            {/* Legal disclaimer cleanly visible at bottom */}
-            <div className="text-center space-y-1 max-w-3xl">
-              <p className="font-pixel-ui text-[10px] text-[#e3bdbd] tracking-wide">
-                {t.footer.disclaimer}
+            {/* Neutral */}
+            <div className="dungeons-card p-5 space-y-3">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-[#3b2f16] border border-[#facc15]/50 font-pixel-ui text-[10px] text-[#fde047]">
+                <Eye className="w-3.5 h-3.5" /> NEUTRAL
+              </div>
+              <h3 className="font-pixel-ui text-base text-white">Calm Until Provoked</h3>
+              <p className="text-sm text-[#b9c7de] leading-relaxed">
+                Ignore you until a trigger fires: hit a Wolf and its pack swarms; stare an Enderman
+                in the eyes and it teleports right behind you.
               </p>
-              <p className="text-sm text-[#c79b9b]">
-                <Link to="/about" className="underline hover:text-white">
-                  {t.nav.about}
-                </Link>{' '}
-                · mob.my.id Zombie Edition
+            </div>
+
+            {/* Hostile Spotlight: ZOMBIE */}
+            <div className="dungeons-card-zombie p-5 space-y-3">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-[#3b151a] border border-[#ff6b6b]/60 font-pixel-ui text-[10px] text-[#ff9494]">
+                <Skull className="w-3.5 h-3.5" /> HOSTILE · FEATURED
+              </div>
+              <h3 className="font-pixel-ui text-base text-[#9dff4d]">Hunters of the Dark</h3>
+              <p className="text-sm text-[#d4e8d2] leading-relaxed">
+                Spawn in pitch darkness (Light Level 0) and relentlessly pursue players &amp;
+                Villagers. Our first playable mob is the classic undead stalker: <strong className="text-white">the Zombie</strong>.
               </p>
             </div>
           </div>
+        </section>
+
+        {/* SECTION 3: INSIDE A ZOMBIE'S MIND (Zombie creeps out from LEFT edge!) */}
+        <section className="min-h-screen flex flex-col justify-center py-20 space-y-6">
+          <div className="ml-auto max-w-2xl space-y-6">
+            <div className="space-y-2">
+              <span className="font-pixel-ui text-xs text-[#9dff4d] tracking-widest">
+                CHAPTER 02 · ZOMBIE ANATOMY &amp; AI
+              </span>
+              <h2 className="font-pixel-title text-xl sm:text-2xl text-white pixel-shadow-sm">
+                {lang === 'id' ? 'CARA BERPIKIR SEORANG ZOMBI' : "INSIDE A ZOMBIE'S MIND"}
+              </h2>
+              <p className="text-base text-[#b7c4db]">
+                {lang === 'id'
+                  ? 'Zombi tampak lambat, tetapi AI mereka menyimpan empat aturan mematikan yang bisa kamu uji sendiri di dalam game:'
+                  : 'Zombies look slow and clumsy, yet their AI follows four signature rules you can experience firsthand in our 3D arenas:'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="dungeons-card p-4 space-y-2">
+                <div className="flex items-center gap-2 font-pixel-ui text-xs text-[#9dff4d]">
+                  <Radar className="w-4 h-4" /> 40-BLOCK AGGRO SENSE
+                </div>
+                <p className="text-sm text-[#c3d0e6]">
+                  Most hostile Overworld mobs spot you at 16 blocks. Zombies lock onto your scent
+                  from <strong className="text-white">40 blocks away</strong>.
+                </p>
+              </div>
+
+              <div className="dungeons-card p-4 space-y-2">
+                <div className="flex items-center gap-2 font-pixel-ui text-xs text-[#ff9d42]">
+                  <Flame className="w-4 h-4" /> SUNLIGHT IS LAVA
+                </div>
+                <p className="text-sm text-[#c3d0e6]">
+                  Direct daylight ignites unshaded Zombies — forcing them to hide under{' '}
+                  <strong className="text-white">tree canopies, roofs, water, or helmets</strong>.
+                </p>
+              </div>
+
+              <div className="dungeons-card p-4 space-y-2">
+                <div className="flex items-center gap-2 font-pixel-ui text-xs text-[#ffd479]">
+                  <DoorOpen className="w-4 h-4" /> WOODEN DOOR BREAKERS
+                </div>
+                <p className="text-sm text-[#c3d0e6]">
+                  Wooden doors won&apos;t save Villagers on Hard difficulty — Zombies hammer them to
+                  splinters. Only <strong className="text-white">Iron Doors</strong> stop them.
+                </p>
+              </div>
+
+              <div className="dungeons-card p-4 space-y-2">
+                <div className="flex items-center gap-2 font-pixel-ui text-xs text-[#c084fc]">
+                  <Sparkles className="w-4 h-4" /> UNDEAD CURE &amp; POTIONS
+                </div>
+                <p className="text-sm text-[#c3d0e6]">
+                  Healing potions hurt them, Harming heals them — and{' '}
+                  <strong className="text-white">Weakness + Golden Apple</strong> cures Zombie Villagers!
+                </p>
+              </div>
+            </div>
+
+            {/* Mob Dex Progress + Upcoming Mobs Strip */}
+            <div className="dungeons-card-zombie p-5 space-y-3">
+              <div className="flex items-center justify-between text-xs font-pixel-ui">
+                <span className="text-[#9dff4d]">YOUR ZOMBIE MOB DEX PROGRESS</span>
+                <span className="text-[#ffd479]">
+                  {unlockedFacts.length} / {zombieData.funFacts.length} UNLOCKED ({factPercent}%)
+                </span>
+              </div>
+              <div className="w-full h-3 bg-[#090d14] border border-[#2d4530] overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#45a832] to-[#9dff4d] transition-all duration-500"
+                  style={{ width: `${factPercent}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {UPCOMING_MOBS.map((m) => (
+                  <span
+                    key={m.id}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-pixel-ui border ${
+                      m.ready
+                        ? 'bg-[#19301e] border-[#9dff4d] text-[#d6ffba]'
+                        : 'bg-[#111321] border-[#2c314a] text-[#7c88a6]'
+                    }`}
+                  >
+                    {!m.ready && <Lock className="w-3 h-3" />}
+                    {m.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 4: PLAY BOTH SIDES + OMINOUS WARNING BEFORE BOTTOM JUMPSCARE */}
+        <section className="min-h-[85vh] flex flex-col justify-center py-20 space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Link
+              to="/mob/zombie/pov"
+              onClick={() => soundEngine.playZombieGroan()}
+              className="dungeons-card-zombie p-6 space-y-3 hover:brightness-110 transition group"
+            >
+              <div className="font-pixel-ui text-sm text-[#9dff4d] flex items-center gap-2 group-hover:underline">
+                <Eye className="w-5 h-5" /> {t.modes.povTitle}
+              </div>
+              <p className="text-sm text-[#cde3cc]">{t.modes.povDesc}</p>
+            </Link>
+
+            <Link
+              to="/mob/zombie/meet"
+              onClick={() => soundEngine.playSwordSwing()}
+              className="dungeons-card p-6 space-y-3 hover:border-[#e8a848] transition group"
+            >
+              <div className="font-pixel-ui text-sm text-[#ffd479] flex items-center gap-2 group-hover:underline">
+                <Swords className="w-5 h-5" /> {t.modes.meetTitle}
+              </div>
+              <p className="text-sm text-[#c6d2e8]">{t.modes.meetDesc}</p>
+            </Link>
+          </div>
+
+          {/* Suspense Threshold Banner */}
+          <div className="dungeons-card border-[#ff5959]/45 p-6 text-center space-y-3">
+            <div className="inline-flex items-center gap-2 text-[#ff7b7b] font-pixel-ui text-xs">
+              <AlertTriangle className="w-4 h-4 animate-pulse" />
+              {lang === 'id' ? 'PERINGATAN · OBOR MULAI PADAM' : 'WARNING · THE TORCHES ARE FLICKERING'}
+            </div>
+            <p className="text-base sm:text-lg text-[#e8d2d2]">
+              {lang === 'id'
+                ? 'Zombi yang tadi mengintip di kanan, atas, dan kiri sudah tidak terlihat lagi… Jangan scroll lebih jauh ke bawah.'
+                : 'The Zombie that was peeking from the right, ceiling, and left has vanished… Whatever you do, don’t scroll any deeper.'}
+            </p>
+            <div className="text-xs font-pixel-ui text-[#ff9494] animate-bounce pt-1">
+              ↓ Keep scrolling if you dare ↓
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 5: BOTTOM JUMPSCARE RUNWAY (120vh so user hits 100% smoothly) */}
+        <section className="h-[115vh] flex items-end justify-center pb-12 pointer-events-none" />
+      </main>
+
+      {/* ===================================================================== */}
+      {/* FULLSCREEN "YOU HAVE BEEN ATTACKED BY A ZOMBIE!" FINALE OVERLAY       */}
+      {/* ===================================================================== */}
+      <div
+        className={`fixed inset-0 z-40 flex flex-col items-center justify-between p-4 sm:p-6 pt-20 transition-all duration-300 ${
+          attacked
+            ? 'opacity-100 pointer-events-auto bg-gradient-to-b from-[#2b0509]/78 via-[#42070c]/82 to-[#140306]/92 backdrop-blur-[4px]'
+            : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div />
+
+        <div className="max-w-2xl w-full text-center space-y-5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#29070a]/95 border-2 border-[#ff5959] font-pixel-ui text-xs text-[#ffb8b8]">
+            <Skull className="w-4 h-4 text-[#ff6666]" />
+            {lang === 'id' ? 'SERGAPAN ZOMBI!' : 'AMBUSHED IN THE DUNGEON!'}
+          </div>
+
+          <h2 className="font-pixel-title text-2xl sm:text-4xl leading-snug text-[#ff6b6b] pixel-shadow">
+            {lang === 'id'
+              ? 'KAMU TELAH DISERANG OLEH ZOMBI!'
+              : 'YOU HAVE BEEN ATTACKED BY A ZOMBIE!'}
+          </h2>
+
+          <p className="text-base sm:text-lg text-[#ffe5e5] max-w-xl mx-auto">
+            {lang === 'id'
+              ? 'Zombi yang mengikutimu dari kanan, atas, dan kiri akhirnya menerkam! Sekarang giliranmu memilih:'
+              : 'The Zombie stalking you from the right, ceiling, and left finally struck! Now choose your fate:'}
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 max-w-xl mx-auto">
+            <Link
+              to="/mob/zombie/pov"
+              onClick={() => soundEngine.playZombieGroan(0.95)}
+              className="mc-btn mc-btn-green py-3.5 px-4 text-xs sm:text-sm"
+            >
+              <Eye className="w-4 h-4" />
+              {t.hero.ctaPov}
+            </Link>
+
+            <Link
+              to="/mob/zombie/meet"
+              onClick={() => soundEngine.playSwordSwing()}
+              className="mc-btn mc-btn-amber py-3.5 px-4 text-xs sm:text-sm"
+            >
+              <Swords className="w-4 h-4" />
+              {lang === 'id' ? 'Lawan Balik (Temui Zombi)' : 'Fight Back (Meet Zombie)'}
+            </Link>
+
+            <Link
+              to="/mob/zombie"
+              onClick={() => soundEngine.playClick()}
+              className="mc-btn mc-btn-stone py-3 px-4 text-xs"
+            >
+              <BookOpen className="w-4 h-4" />
+              {t.hero.ctaBook} ({unlockedFacts.length}/{zombieData.funFacts.length})
+            </Link>
+
+            <Link
+              to="/quiz"
+              onClick={() => soundEngine.playClick()}
+              className="mc-btn mc-btn-stone py-3 px-4 text-xs"
+            >
+              <Brain className="w-4 h-4" />
+              {t.nav.quiz}
+            </Link>
+          </div>
+
+          <div className="pt-1">
+            <button onClick={respawnTop} className="mc-btn mc-btn-danger px-5 py-2.5 text-xs">
+              <RotateCcw className="w-4 h-4" />
+              {lang === 'id' ? 'Respawn (Kembali ke Atas)' : 'Respawn (Scroll to Top)'}
+            </button>
+          </div>
         </div>
+
+        {/* Legal disclaimer cleanly visible */}
+        <footer className="text-center space-y-1 max-w-3xl">
+          <p className="font-pixel-ui text-[10px] text-[#e3bdbd] tracking-wide">
+            {t.footer.disclaimer}
+          </p>
+          <p className="text-xs text-[#c79b9b]">
+            <Link to="/about" className="underline hover:text-white">
+              {t.nav.about}
+            </Link>{' '}
+            · mob.my.id · Original Dungeons-inspired voxel art &amp; procedural audio
+          </p>
+        </footer>
       </div>
 
       <FactToast />
