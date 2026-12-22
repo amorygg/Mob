@@ -44,6 +44,12 @@ const FriendlyMeetPage = lazy(() =>
 const CaveArenaPage = lazy(() =>
   import('./pages/CaveArenaPage').then((m) => ({ default: m.CaveArenaPage }))
 );
+const BiomesPage = lazy(() =>
+  import('./pages/BiomesPage').then((m) => ({ default: m.BiomesPage }))
+);
+const WikiMobPovPage = lazy(() =>
+  import('./pages/WikiMobPovPage').then((m) => ({ default: m.WikiMobPovPage }))
+);
 
 function GameLoader() {
   return (
@@ -62,6 +68,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/mobs" element={<MobCatalogPage />} />
+          <Route path="/biomes" element={<BiomesPage />} />
           <Route path="/mob/:id" element={<MobBookPage />} />
 
           {/* Zombie Family (Zombie, Drowned, Husk, Zombie Villager) */}
@@ -104,6 +111,9 @@ export function App() {
           <Route path="/mob/cat/meet" element={<FriendlyMeetPage mobId="cat" />} />
           <Route path="/mob/wolf/pov" element={<FriendlyPovPage mobId="wolf" />} />
           <Route path="/mob/wolf/meet" element={<FriendlyMeetPage mobId="wolf" />} />
+
+          {/* Universal First-Person 3D POV Mode for ALL 62 Minecraft Wiki Mobs! */}
+          <Route path="/mob/:id/pov" element={<WikiMobPovPage />} />
 
           {/* Underground 3D Cave Explorer Arena */}
           <Route path="/arena/cave" element={<CaveArenaPage />} />

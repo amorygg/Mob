@@ -74,7 +74,6 @@ function fillBase(
 export function getEndermanSkinTexture(): THREE.CanvasTexture {
   return makeTex('enderman-skin', 901, (ctx, rand) => {
     fillBase(ctx, rand, 0x15131f, 10);
-    // Subtle dark obsidian sheen & faint violet speckles
     for (let i = 0; i < 14; i++) {
       ctx.fillStyle = rand() > 0.65 ? '#2b2042' : '#0b0a12';
       ctx.fillRect(Math.floor(rand() * 16), Math.floor(rand() * 16), 1, 1);
@@ -85,18 +84,15 @@ export function getEndermanSkinTexture(): THREE.CanvasTexture {
 export function getIronGolemFaceTexture(): THREE.CanvasTexture {
   return makeTex('golem-face', 902, (ctx, rand) => {
     fillBase(ctx, rand, 0xd4cfc7, 13);
-    // Moss creeping across upper left forehead
     ctx.fillStyle = '#487535';
     ctx.fillRect(0, 0, 5, 4);
     ctx.fillRect(1, 4, 3, 2);
     ctx.fillStyle = '#5e9446';
     ctx.fillRect(1, 1, 3, 2);
-    // Heavy riveted iron brow bar
     ctx.fillStyle = '#877f73';
     ctx.fillRect(1, 5, 14, 2);
     ctx.fillStyle = '#635d54';
     ctx.fillRect(1, 7, 14, 1);
-    // Sunken glowing crimson eyes
     ctx.fillStyle = '#1f1615';
     ctx.fillRect(2, 8, 4, 2);
     ctx.fillRect(10, 8, 4, 2);
@@ -106,7 +102,6 @@ export function getIronGolemFaceTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#fca5a5';
     ctx.fillRect(3, 8, 1, 1);
     ctx.fillRect(11, 8, 1, 1);
-    // Iron jaw rivets
     ctx.fillStyle = '#736c62';
     ctx.fillRect(4, 14, 8, 1);
   });
@@ -115,12 +110,10 @@ export function getIronGolemFaceTexture(): THREE.CanvasTexture {
 export function getIronGolemChestTexture(): THREE.CanvasTexture {
   return makeTex('golem-chest', 903, (ctx, rand) => {
     fillBase(ctx, rand, 0xd6d1c9, 13);
-    // Plate seam & rivets
     ctx.fillStyle = '#8f877b';
     ctx.fillRect(0, 0, 16, 1);
     ctx.fillRect(0, 15, 16, 1);
     ctx.fillRect(7, 0, 1, 16);
-    // Diagonal creeping emerald moss vine
     for (let i = 0; i < 12; i++) {
       ctx.fillStyle = i % 2 === 0 ? '#4a7a36' : '#609648';
       ctx.fillRect(1 + i, 1 + Math.floor(i * 0.8), 3, 2);
@@ -133,14 +126,12 @@ export function getIronGolemChestTexture(): THREE.CanvasTexture {
 export function getPigFaceTexture(): THREE.CanvasTexture {
   return makeTex('pig-face', 904, (ctx, rand) => {
     fillBase(ctx, rand, 0xf2a0b0, 12);
-    // Classic wide-set Minecraft Pig eyes (black outside, white inside!)
     ctx.fillStyle = '#1f1619';
     ctx.fillRect(0, 6, 2, 2);
     ctx.fillRect(14, 6, 2, 2);
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(2, 6, 2, 2);
     ctx.fillRect(12, 6, 2, 2);
-    // Subtle cheek blush
     ctx.fillStyle = '#e68c9f';
     ctx.fillRect(1, 10, 2, 2);
     ctx.fillRect(13, 10, 2, 2);
@@ -155,7 +146,6 @@ export function getPigSnoutTexture(): THREE.CanvasTexture {
     ctx.fillRect(0, 14, 16, 2);
     ctx.fillRect(0, 0, 2, 16);
     ctx.fillRect(14, 0, 2, 16);
-    // Two cute dark nostrils
     ctx.fillStyle = '#5e2b37';
     ctx.fillRect(3, 6, 3, 5);
     ctx.fillRect(10, 6, 3, 5);
@@ -165,18 +155,15 @@ export function getPigSnoutTexture(): THREE.CanvasTexture {
 export function getCowFaceTexture(): THREE.CanvasTexture {
   return makeTex('cow-face', 906, (ctx, rand) => {
     fillBase(ctx, rand, 0x573a26, 14);
-    // White blaze down forehead
     ctx.fillStyle = '#ece7df';
     ctx.fillRect(6, 1, 4, 6);
     ctx.fillRect(5, 3, 6, 3);
-    // Wide dark eyes with subtle white glint
     ctx.fillStyle = '#14100e';
     ctx.fillRect(1, 6, 3, 3);
     ctx.fillRect(12, 6, 3, 3);
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(2, 6, 1, 1);
     ctx.fillRect(13, 6, 1, 1);
-    // Pale grey-pink cow muzzle
     ctx.fillStyle = '#c9b8a7';
     ctx.fillRect(2, 10, 12, 6);
     ctx.fillStyle = '#3b2b20';
@@ -188,7 +175,6 @@ export function getCowFaceTexture(): THREE.CanvasTexture {
 export function getCowBodyTexture(): THREE.CanvasTexture {
   return makeTex('cow-body', 907, (ctx, rand) => {
     fillBase(ctx, rand, 0x573a26, 15);
-    // Organic white cow patches!
     ctx.fillStyle = '#ede8e0';
     ctx.fillRect(1, 2, 5, 5);
     ctx.fillRect(2, 7, 3, 2);
@@ -201,20 +187,17 @@ export function getCowBodyTexture(): THREE.CanvasTexture {
 export function getCatFaceTexture(): THREE.CanvasTexture {
   return makeTex('cat-face', 908, (ctx, rand) => {
     fillBase(ctx, rand, 0xeb8d36, 14);
-    // Tabby forehead stripes
     ctx.fillStyle = '#b35714';
     ctx.fillRect(5, 0, 2, 4);
     ctx.fillRect(9, 0, 2, 4);
     ctx.fillRect(0, 3, 3, 2);
     ctx.fillRect(13, 3, 3, 2);
-    // Almond emerald cat eyes with vertical black slits
     ctx.fillStyle = '#4ade80';
     ctx.fillRect(2, 6, 4, 3);
     ctx.fillRect(10, 6, 4, 3);
     ctx.fillStyle = '#0f1712';
     ctx.fillRect(3, 6, 2, 3);
     ctx.fillRect(11, 6, 2, 3);
-    // Cream muzzle + cute pink nose
     ctx.fillStyle = '#fef3c7';
     ctx.fillRect(4, 10, 8, 5);
     ctx.fillStyle = '#f472b6';
@@ -235,11 +218,9 @@ export function getCatBodyTexture(): THREE.CanvasTexture {
 export function getWolfFaceTexture(angry: boolean): THREE.CanvasTexture {
   return makeTex(angry ? 'wolf-face-angry' : 'wolf-face', angry ? 911 : 910, (ctx, rand) => {
     fillBase(ctx, rand, angry ? 0xb4bcc7 : 0xd6dce3, 13);
-    // Darker brow & forehead tuft
     ctx.fillStyle = angry ? '#636c78' : '#96a0ad';
     ctx.fillRect(0, 0, 16, 4);
     if (angry) {
-      // Furrowed angry brow + glowing red eyes!
       ctx.fillStyle = '#2b2f38';
       ctx.fillRect(2, 5, 4, 1);
       ctx.fillRect(10, 5, 4, 1);
@@ -250,7 +231,6 @@ export function getWolfFaceTexture(angry: boolean): THREE.CanvasTexture {
       ctx.fillRect(3, 6, 1, 1);
       ctx.fillRect(12, 6, 1, 1);
     } else {
-      // Classic friendly Wolf eyes (white outer, dark inner!)
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(2, 6, 2, 2);
       ctx.fillRect(12, 6, 2, 2);
@@ -258,40 +238,75 @@ export function getWolfFaceTexture(angry: boolean): THREE.CanvasTexture {
       ctx.fillRect(4, 6, 2, 2);
       ctx.fillRect(10, 6, 2, 2);
     }
-    // Cream lower cheeks
     ctx.fillStyle = '#edf1f5';
     ctx.fillRect(3, 10, 10, 5);
   });
 }
 
 // =========================================================================
-// PROCEDURAL 16x16 SPECIES FACE & BODY LIBRARY FOR ALL 62 WIKI MOBS!
+// COMPLETE HAND-CRAFTED 16x16 FACE & BODY LIBRARY FOR ALL 62 WIKI MOBS!
+// (ZERO generic "-_-" fallbacks — every single species has its authentic face!)
 // =========================================================================
 
 export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THREE.CanvasTexture {
-  return makeTex(`wiki-face-${mobId}`, mobId.length * 97 + (cfg.primary & 0xfff), (ctx, rand) => {
+  return makeTex(`wiki-face-v2-${mobId}`, mobId.length * 97 + (cfg.primary & 0xfff), (ctx, rand) => {
     const faceBase =
       mobId === 'panda'
         ? 0xf5f5f5
         : mobId === 'sheep'
           ? 0xd9c2ad
-          : mobId === 'illager' || mobId === 'pillager' || mobId === 'vindicator' || mobId === 'evoker'
+          : mobId === 'pillager' || mobId === 'vindicator' || mobId === 'evoker'
             ? 0x8f969c
             : mobId === 'witch' || mobId === 'wandering-trader'
               ? 0xc99c77
               : mobId === 'snow-golem'
                 ? 0xd9731a
-                : cfg.archetype === 'quadruped'
-                  ? cfg.primary
-                  : cfg.primary;
+                : mobId === 'phantom'
+                  ? 0x3b4d78
+                  : mobId === 'shulker'
+                    ? 0xe8dfa8
+                    : mobId === 'ravager'
+                      ? 0x5c6470
+                      : mobId === 'vex'
+                        ? 0x8d9eb5
+                        : mobId === 'slime'
+                          ? 0x62d65c
+                          : cfg.primary;
 
-    fillBase(ctx, rand, faceBase, 14);
+    fillBase(ctx, rand, faceBase, 13);
     const eyeHex = hexStr(cfg.eye);
-    const accHex = hexStr(cfg.accent);
-    const secHex = hexStr(cfg.secondary);
 
+    // 1. PHANTOM — Authentic pale bone skull cap + blazing neon-green undead eyes!
+    if (mobId === 'phantom') {
+      // Exposed pale bleached bone forehead & bridge
+      ctx.fillStyle = '#d4ccb4';
+      ctx.fillRect(2, 0, 12, 4);
+      ctx.fillRect(6, 4, 4, 6);
+      ctx.fillStyle = '#b5ad96';
+      ctx.fillRect(0, 0, 2, 3);
+      ctx.fillRect(14, 0, 2, 3);
+      // Deep shadowed sockets
+      ctx.fillStyle = '#141c2e';
+      ctx.fillRect(1, 5, 5, 4);
+      ctx.fillRect(10, 5, 5, 4);
+      // Blazing neon emerald Phantom eyes!
+      ctx.fillStyle = '#22e85b';
+      ctx.fillRect(2, 6, 3, 2);
+      ctx.fillRect(11, 6, 3, 2);
+      ctx.fillStyle = '#c4ffd4';
+      ctx.fillRect(3, 6, 1, 1);
+      ctx.fillRect(12, 6, 1, 1);
+      // Lower shadowy jawline (NO green mouth!)
+      ctx.fillStyle = '#24304d';
+      ctx.fillRect(2, 12, 12, 4);
+      ctx.fillStyle = '#b5ad96';
+      ctx.fillRect(4, 13, 2, 2);
+      ctx.fillRect(10, 13, 2, 2);
+      return;
+    }
+
+    // 2. PANDA
     if (mobId === 'panda') {
-      // Iconic black oval eye patches + cute black snout!
       ctx.fillStyle = '#18181b';
       ctx.fillRect(1, 4, 5, 5);
       ctx.fillRect(10, 4, 5, 5);
@@ -305,8 +320,8 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 3. BEE
     if (mobId === 'bee') {
-      // Tall cute Bee eyes with cyan glint + stripes!
       ctx.fillStyle = '#3b2611';
       ctx.fillRect(0, 0, 16, 2);
       ctx.fillStyle = '#14100c';
@@ -318,8 +333,8 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 4. GHAST
     if (mobId === 'ghast') {
-      // Sad crying gray tear streaks + dark squinting eyes!
       ctx.fillStyle = '#94a3b8';
       ctx.fillRect(2, 8, 2, 6);
       ctx.fillRect(12, 8, 2, 6);
@@ -331,11 +346,13 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 5. WARDEN
     if (mobId === 'warden') {
-      // Blind Deep Dark Sculk skull with hollow bone mouth slats!
       fillBase(ctx, rand, 0x0c2129, 10);
       ctx.fillStyle = '#d6d3c4';
       ctx.fillRect(2, 1, 12, 2);
+      ctx.fillRect(1, 3, 2, 4);
+      ctx.fillRect(13, 3, 2, 4);
       ctx.fillStyle = '#061014';
       ctx.fillRect(3, 6, 10, 7);
       ctx.fillStyle = '#2dd4bf';
@@ -344,8 +361,8 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 6. BREEZE
     if (mobId === 'breeze') {
-      // Sweeping pale wind eyebrows + glowing golden eyes!
       ctx.fillStyle = '#e0e7ff';
       ctx.fillRect(1, 4, 14, 2);
       ctx.fillRect(0, 5, 3, 2);
@@ -359,8 +376,8 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 7. SNOW GOLEM
     if (mobId === 'snow-golem') {
-      // Classic Carved Jack-o'-Lantern / Pumpkin face!
       ctx.fillStyle = '#9c4c0e';
       ctx.fillRect(0, 0, 16, 1);
       ctx.fillRect(4, 0, 1, 16);
@@ -376,8 +393,8 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 8. AXOLOTL
     if (mobId === 'axolotl') {
-      // Cute wide-set black eyes + rosy cheeks + smile!
       ctx.fillStyle = '#18181b';
       ctx.fillRect(2, 6, 2, 2);
       ctx.fillRect(12, 6, 2, 2);
@@ -389,6 +406,7 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 9. ILLAGERS, WITCH & WANDERING TRADER
     if (
       mobId === 'pillager' ||
       mobId === 'vindicator' ||
@@ -396,7 +414,6 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       mobId === 'witch' ||
       mobId === 'wandering-trader'
     ) {
-      // Iconic Illager / Witch furrowed unibrow + white-sclera eyes!
       ctx.fillStyle = '#262b33';
       ctx.fillRect(2, 5, 12, 2);
       ctx.fillStyle = '#f8fafc';
@@ -410,6 +427,25 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 10. RAVAGER — Armored Illager beast with heavy brow, dark nostrils & iron jaw!
+    if (mobId === 'ravager') {
+      ctx.fillStyle = '#272c36';
+      ctx.fillRect(1, 4, 14, 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(2, 6, 4, 2);
+      ctx.fillRect(10, 6, 4, 2);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(3, 6, 2, 2);
+      ctx.fillRect(11, 6, 2, 2);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 12, 16, 4);
+      ctx.fillStyle = '#14171f';
+      ctx.fillRect(5, 9, 2, 2);
+      ctx.fillRect(9, 9, 2, 2);
+      return;
+    }
+
+    // 11. PIGLINS (Piglin, Piglin Brute, Zombified Piglin)
     if (mobId === 'piglin' || mobId === 'piglin-brute' || mobId === 'zombified-piglin') {
       if (mobId === 'zombified-piglin') {
         ctx.fillStyle = '#65a30d';
@@ -426,7 +462,6 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(3, 6, 1, 2);
       ctx.fillRect(12, 6, 1, 2);
-      // Snout + ivory tusks
       ctx.fillStyle = '#d98c77';
       ctx.fillRect(4, 9, 8, 5);
       ctx.fillStyle = '#4a231c';
@@ -438,6 +473,7 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 12. FOX
     if (mobId === 'fox') {
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(0, 10, 16, 6);
@@ -450,8 +486,8 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 13. SHEEP
     if (mobId === 'sheep') {
-      // Fluffy white wool top frame around warm tan face!
       ctx.fillStyle = '#f1f5f9';
       ctx.fillRect(0, 0, 16, 4);
       ctx.fillRect(0, 0, 2, 16);
@@ -467,8 +503,383 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 14. CHICKEN & PARROT (beak is 3D — clean iconic bird eyes!)
+    if (mobId === 'chicken') {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(2, 5, 2, 2);
+      ctx.fillRect(12, 5, 2, 2);
+      return;
+    }
+    if (mobId === 'parrot') {
+      // Classic white Parrot cheek rings around dark eyes!
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(1, 5, 4, 4);
+      ctx.fillRect(11, 5, 4, 4);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(2, 6, 2, 2);
+      ctx.fillRect(12, 6, 2, 2);
+      return;
+    }
+
+    // 15. ALLAY & VEX (Cute glowing tall spirit eyes vs angry crimson Vex!)
+    if (mobId === 'allay') {
+      ctx.fillStyle = '#0891b2';
+      ctx.fillRect(0, 0, 16, 3);
+      ctx.fillStyle = '#e0faff';
+      ctx.fillRect(3, 6, 3, 5);
+      ctx.fillRect(10, 6, 3, 5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(4, 7, 1, 3);
+      ctx.fillRect(11, 7, 1, 3);
+      return;
+    }
+    if (mobId === 'vex') {
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(2, 5, 4, 2);
+      ctx.fillRect(10, 5, 4, 2);
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(3, 7, 3, 2);
+      ctx.fillRect(10, 7, 3, 2);
+      ctx.fillStyle = '#fecaca';
+      ctx.fillRect(4, 7, 1, 1);
+      ctx.fillRect(11, 7, 1, 1);
+      return;
+    }
+
+    // 16. CREAKING — Iconic 3 asymmetrical glowing orange eyes in dark pale-oak bark!
+    if (mobId === 'creaking') {
+      fillBase(ctx, rand, 0x4a4540, 12);
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(4, 0, 1, 16);
+      ctx.fillRect(11, 0, 1, 16);
+      // 3 Glowing Orange Creaking Eyes!
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(2, 4, 3, 2);
+      ctx.fillRect(10, 5, 3, 2);
+      ctx.fillRect(5, 9, 3, 2);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(3, 4, 1, 1);
+      ctx.fillRect(11, 5, 1, 1);
+      ctx.fillRect(6, 9, 1, 1);
+      return;
+    }
+
+    // 17. OCELOT — Golden jungle cat with emerald slit eyes & cream muzzle!
+    if (mobId === 'ocelot') {
+      ctx.fillStyle = '#784421';
+      ctx.fillRect(2, 1, 3, 2);
+      ctx.fillRect(11, 1, 3, 2);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(2, 6, 4, 3);
+      ctx.fillRect(10, 6, 4, 3);
+      ctx.fillStyle = '#0f1712';
+      ctx.fillRect(3, 6, 2, 3);
+      ctx.fillRect(11, 6, 2, 3);
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(4, 10, 8, 5);
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(7, 10, 2, 2);
+      return;
+    }
+
+    // 18. EQUINES (Horse, Donkey, Mule, Skeleton Horse, Llama, Camel)
+    if (mobId === 'skeleton-horse') {
+      fillBase(ctx, rand, 0xd4dbe3, 12);
+      ctx.fillStyle = '#181c24';
+      ctx.fillRect(2, 5, 3, 3);
+      ctx.fillRect(11, 5, 3, 3);
+      ctx.fillRect(6, 10, 4, 2);
+      ctx.fillRect(4, 13, 8, 2);
+      return;
+    }
+    if (mobId === 'horse' || mobId === 'donkey' || mobId === 'mule') {
+      if (mobId === 'horse') {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(6, 1, 4, 8);
+      }
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(1, 6, 3, 3);
+      ctx.fillRect(12, 6, 3, 3);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(2, 6, 1, 1);
+      ctx.fillRect(13, 6, 1, 1);
+      return;
+    }
+    if (mobId === 'llama') {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(2, 6, 3, 2);
+      ctx.fillRect(11, 6, 3, 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(2, 6, 1, 1);
+      ctx.fillRect(13, 6, 1, 1);
+      ctx.fillStyle = '#bfa893';
+      ctx.fillRect(4, 10, 8, 5);
+      ctx.fillStyle = '#3b2c22';
+      ctx.fillRect(6, 12, 4, 2);
+      return;
+    }
+    if (mobId === 'camel') {
+      // Half-lidded sleepy Minecraft Camel eyes!
+      ctx.fillStyle = '#b3863d';
+      ctx.fillRect(1, 5, 4, 2);
+      ctx.fillRect(11, 5, 4, 2);
+      ctx.fillStyle = '#1c150e';
+      ctx.fillRect(2, 7, 3, 2);
+      ctx.fillRect(11, 7, 3, 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(2, 7, 1, 1);
+      ctx.fillRect(13, 7, 1, 1);
+      return;
+    }
+
+    // 19. RABBIT, POLAR BEAR, GOAT, ARMADILLO, SNIFFER, MOOSHROOM, TURTLE, FROG
+    if (mobId === 'rabbit') {
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(2, 6, 3, 3);
+      ctx.fillRect(11, 6, 3, 3);
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillRect(3, 6, 1, 1);
+      ctx.fillRect(12, 6, 1, 1);
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(6, 10, 4, 2);
+      return;
+    }
+    if (mobId === 'polar-bear') {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(2, 6, 3, 2);
+      ctx.fillRect(11, 6, 3, 2);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(5, 10, 6, 3);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(6, 10, 4, 2);
+      return;
+    }
+    if (mobId === 'goat') {
+      // Iconic horizontal rectangular golden-amber Goat eyes!
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(1, 6, 4, 2);
+      ctx.fillRect(11, 6, 4, 2);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(2, 6, 2, 1);
+      ctx.fillRect(12, 6, 2, 1);
+      ctx.fillStyle = '#a8a29e';
+      ctx.fillRect(6, 12, 4, 4);
+      return;
+    }
+    if (mobId === 'armadillo') {
+      ctx.fillStyle = '#855249';
+      ctx.fillRect(0, 0, 16, 4);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(2, 7, 2, 2);
+      ctx.fillRect(12, 7, 2, 2);
+      return;
+    }
+    if (mobId === 'sniffer') {
+      ctx.fillStyle = '#4d8c3e';
+      ctx.fillRect(0, 0, 16, 4);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(2, 7, 3, 3);
+      ctx.fillRect(11, 7, 3, 3);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(4, 10, 8, 6);
+      return;
+    }
+    if (mobId === 'mooshroom') {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(6, 1, 4, 5);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(1, 6, 3, 3);
+      ctx.fillRect(12, 6, 3, 3);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(2, 6, 1, 1);
+      ctx.fillRect(13, 6, 1, 1);
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(3, 11, 10, 5);
+      return;
+    }
+    if (mobId === 'turtle') {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(2, 6, 3, 3);
+      ctx.fillRect(11, 6, 3, 3);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(3, 6, 1, 1);
+      ctx.fillRect(12, 6, 1, 1);
+      return;
+    }
+    if (mobId === 'frog') {
+      // Frog eyes are 3D top bulbs — crisp wide frog smile + pale throat!
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(2, 10, 12, 6);
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillRect(2, 9, 12, 1);
+      return;
+    }
+
+    // 20. AQUATICS (Squid, Glow Squid, Dolphin, Cod, Salmon, Tropical Fish, Pufferfish, Tadpole)
+    if (mobId === 'squid' || mobId === 'glow-squid') {
+      const isGlow = mobId === 'glow-squid';
+      ctx.fillStyle = isGlow ? '#a5f3fc' : '#f1f5f9';
+      ctx.fillRect(1, 5, 5, 5);
+      ctx.fillRect(10, 5, 5, 5);
+      ctx.fillStyle = isGlow ? '#0e7490' : '#0f172a';
+      ctx.fillRect(3, 7, 2, 2);
+      ctx.fillRect(11, 7, 2, 2);
+      if (isGlow) {
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(6, 2, 2, 2);
+        ctx.fillRect(12, 12, 2, 2);
+        ctx.fillRect(2, 12, 2, 2);
+      }
+      return;
+    }
+    if (mobId === 'pufferfish') {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(2, 5, 4, 4);
+      ctx.fillRect(10, 5, 4, 4);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(3, 6, 2, 2);
+      ctx.fillRect(11, 6, 2, 2);
+      ctx.fillStyle = '#f472b6';
+      ctx.fillRect(6, 11, 4, 2);
+      return;
+    }
+    if (
+      mobId === 'dolphin' ||
+      mobId === 'cod' ||
+      mobId === 'salmon' ||
+      mobId === 'tropical-fish' ||
+      mobId === 'tadpole'
+    ) {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(2, 6, 2, 2);
+      ctx.fillRect(12, 6, 2, 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(2, 6, 1, 1);
+      ctx.fillRect(13, 6, 1, 1);
+      return;
+    }
+
+    // 21. SLIME & MAGMA CUBE
+    if (mobId === 'slime') {
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(2, 5, 3, 3);
+      ctx.fillRect(11, 5, 3, 3);
+      ctx.fillRect(6, 10, 2, 2);
+      return;
+    }
+    if (mobId === 'magma-cube') {
+      fillBase(ctx, rand, 0x2b0d0d, 10);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(2, 6, 4, 3);
+      ctx.fillRect(10, 6, 4, 3);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(3, 7, 2, 2);
+      ctx.fillRect(11, 7, 2, 2);
+      return;
+    }
+
+    // 22. BLAZE, HOGLIN, STRIDER, BAT, SILVERFISH, ENDERMITE, SHULKER, WITHER, ENDER DRAGON
+    if (mobId === 'blaze') {
+      ctx.fillStyle = '#9a3412';
+      ctx.fillRect(0, 0, 16, 4);
+      ctx.fillStyle = '#431407';
+      ctx.fillRect(2, 6, 4, 3);
+      ctx.fillRect(10, 6, 4, 3);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(3, 7, 2, 2);
+      ctx.fillRect(11, 7, 2, 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(3, 7, 1, 1);
+      ctx.fillRect(11, 7, 1, 1);
+      return;
+    }
+    if (mobId === 'hoglin') {
+      ctx.fillStyle = '#5c2c1e';
+      ctx.fillRect(0, 0, 16, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(2, 6, 3, 2);
+      ctx.fillRect(11, 6, 3, 2);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(3, 6, 1, 2);
+      ctx.fillRect(12, 6, 1, 2);
+      ctx.fillStyle = '#4a2016';
+      ctx.fillRect(4, 11, 2, 2);
+      ctx.fillRect(10, 11, 2, 2);
+      return;
+    }
+    if (mobId === 'strider') {
+      // Classic adorable drooping Strider eyes!
+      ctx.fillStyle = '#8c2a2a';
+      ctx.fillRect(0, 0, 16, 3);
+      ctx.fillStyle = '#1c1917';
+      ctx.fillRect(1, 9, 4, 3);
+      ctx.fillRect(11, 9, 4, 3);
+      ctx.fillStyle = '#57534e';
+      ctx.fillRect(2, 9, 2, 1);
+      ctx.fillRect(12, 9, 2, 1);
+      return;
+    }
+    if (mobId === 'bat') {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(3, 6, 2, 2);
+      ctx.fillRect(11, 6, 2, 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(3, 6, 1, 1);
+      ctx.fillRect(12, 6, 1, 1);
+      ctx.fillStyle = '#e5e5e5';
+      ctx.fillRect(5, 11, 1, 2);
+      ctx.fillRect(10, 11, 1, 2);
+      return;
+    }
+    if (mobId === 'silverfish') {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(3, 7, 2, 2);
+      ctx.fillRect(11, 7, 2, 2);
+      return;
+    }
+    if (mobId === 'endermite') {
+      // Single glowing crimson Endermite eye!
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(6, 6, 4, 3);
+      ctx.fillStyle = '#fecaca';
+      ctx.fillRect(7, 7, 2, 1);
+      return;
+    }
+    if (mobId === 'shulker') {
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(3, 6, 3, 3);
+      ctx.fillRect(10, 6, 3, 3);
+      return;
+    }
+    if (mobId === 'wither') {
+      fillBase(ctx, rand, 0x1e1e26, 10);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(2, 6, 4, 3);
+      ctx.fillRect(10, 6, 4, 3);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(3, 7, 2, 1);
+      ctx.fillRect(11, 7, 2, 1);
+      ctx.fillStyle = '#09090d';
+      ctx.fillRect(3, 12, 10, 2);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(5, 12, 1, 2);
+      ctx.fillRect(8, 12, 1, 2);
+      ctx.fillRect(11, 12, 1, 2);
+      return;
+    }
+    if (mobId === 'ender-dragon') {
+      fillBase(ctx, rand, 0x161221, 9);
+      ctx.fillStyle = '#f5d0fe';
+      ctx.fillRect(1, 6, 5, 2);
+      ctx.fillRect(10, 6, 5, 2);
+      ctx.fillStyle = '#c026d3';
+      ctx.fillRect(3, 6, 2, 2);
+      ctx.fillRect(11, 6, 2, 2);
+      return;
+    }
+
+    // 23. ARACHNIDS (Spider, Cave Spider)
     if (cfg.archetype === 'arachnid') {
-      // 8 glowing crimson spider eyes + fangs!
       ctx.fillStyle = '#09090b';
       ctx.fillRect(0, 0, 16, 3);
       ctx.fillStyle = eyeHex;
@@ -485,8 +896,8 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    // 24. GUARDIANS (Guardian, Elder Guardian)
     if (cfg.archetype === 'guardian') {
-      // Detailed Guardian cyclops eye & prismarine frame!
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(4, 4, 8, 8);
       ctx.fillStyle = eyeHex;
@@ -496,26 +907,36 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
-    // Default crisp Minecraft-style face for all remaining Wiki mobs!
-    ctx.fillStyle = secHex;
-    ctx.fillRect(0, 0, 16, 2);
-    ctx.fillStyle = '#0d1017';
-    ctx.fillRect(2, 6, 4, 3);
-    ctx.fillRect(10, 6, 4, 3);
+    // Clean eye-only fallback (no goofy mouth!)
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(3, 6, 3, 3);
+    ctx.fillRect(10, 6, 3, 3);
     ctx.fillStyle = eyeHex;
-    ctx.fillRect(3, 7, 2, 2);
-    ctx.fillRect(11, 7, 2, 2);
-    ctx.fillStyle = accHex;
-    ctx.fillRect(6, 11, 4, 2);
+    ctx.fillRect(4, 7, 1, 1);
+    ctx.fillRect(11, 7, 1, 1);
   });
 }
 
 export function getWikiMobBodyTexture(mobId: string, cfg: WikiModelConfig): THREE.CanvasTexture {
-  return makeTex(`wiki-body-${mobId}`, mobId.length * 131 + (cfg.secondary & 0xfff), (ctx, rand) => {
-    fillBase(ctx, rand, cfg.primary, 15);
+  return makeTex(`wiki-body-v2-${mobId}`, mobId.length * 131 + (cfg.secondary & 0xfff), (ctx, rand) => {
+    fillBase(ctx, rand, cfg.primary, 14);
+
+    if (mobId === 'phantom') {
+      // Iconic Phantom exposed pale bone spine & ribcage across dark navy back!
+      ctx.fillStyle = '#24314f';
+      ctx.fillRect(0, 0, 16, 16);
+      ctx.fillStyle = '#d4ccb4';
+      ctx.fillRect(7, 0, 2, 16);
+      for (const ry of [2, 6, 10, 14]) {
+        ctx.fillRect(2, ry, 12, 2);
+      }
+      ctx.fillStyle = '#3b4d78';
+      ctx.fillRect(0, 0, 2, 16);
+      ctx.fillRect(14, 0, 2, 16);
+      return;
+    }
 
     if (mobId === 'bee') {
-      // Crisp horizontal black & yellow bee stripes!
       ctx.fillStyle = '#291c10';
       ctx.fillRect(0, 0, 16, 3);
       ctx.fillRect(0, 6, 16, 3);
@@ -524,14 +945,54 @@ export function getWikiMobBodyTexture(mobId: string, cfg: WikiModelConfig): THRE
     }
 
     if (mobId === 'panda') {
-      // Black shoulder band across white panda torso!
       ctx.fillStyle = '#18181b';
       ctx.fillRect(0, 0, 16, 6);
       return;
     }
 
+    if (mobId === 'ocelot') {
+      // Jungle leopard/ocelot spots!
+      ctx.fillStyle = '#784421';
+      ctx.fillRect(2, 2, 3, 2);
+      ctx.fillRect(10, 3, 3, 3);
+      ctx.fillRect(5, 8, 3, 2);
+      ctx.fillRect(11, 11, 3, 2);
+      ctx.fillRect(2, 12, 2, 2);
+      return;
+    }
+
+    if (mobId === 'creaking') {
+      // Pale oak bark with glowing orange Creaking Heart slit!
+      fillBase(ctx, rand, 0x4f4a45, 12);
+      ctx.fillStyle = '#262220';
+      ctx.fillRect(6, 3, 4, 10);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(7, 4, 2, 8);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(7, 6, 2, 3);
+      return;
+    }
+
+    if (mobId === 'skeleton-horse') {
+      fillBase(ctx, rand, 0x262b33, 8);
+      ctx.fillStyle = '#d4dbe3';
+      ctx.fillRect(0, 0, 16, 2);
+      for (const rx of [2, 6, 10, 14]) ctx.fillRect(rx, 2, 2, 12);
+      return;
+    }
+
+    if (mobId === 'tropical-fish') {
+      // Clownfish orange & white bands!
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(4, 0, 3, 16);
+      ctx.fillRect(11, 0, 2, 16);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(3, 0, 1, 16);
+      ctx.fillRect(7, 0, 1, 16);
+      return;
+    }
+
     if (mobId === 'warden') {
-      // Glowing pulsing teal soul-heart ribcage!
       fillBase(ctx, rand, 0x0d2630, 10);
       ctx.fillStyle = '#051014';
       ctx.fillRect(3, 3, 10, 10);
@@ -548,7 +1009,6 @@ export function getWikiMobBodyTexture(mobId: string, cfg: WikiModelConfig): THRE
     }
 
     if (mobId === 'turtle' || mobId === 'armadillo') {
-      // Patterned armored shell mosaic!
       ctx.fillStyle = hexStr(cfg.secondary);
       ctx.fillRect(1, 1, 14, 14);
       ctx.fillStyle = hexStr(cfg.accent);
@@ -560,7 +1020,6 @@ export function getWikiMobBodyTexture(mobId: string, cfg: WikiModelConfig): THRE
     }
 
     if (mobId === 'mooshroom') {
-      // White spots on crimson mooshroom coat!
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(2, 2, 4, 4);
       ctx.fillRect(10, 8, 5, 4);
@@ -568,7 +1027,6 @@ export function getWikiMobBodyTexture(mobId: string, cfg: WikiModelConfig): THRE
     }
 
     if (mobId === 'magma-cube') {
-      // Glowing magma fissures!
       ctx.fillStyle = '#f97316';
       ctx.fillRect(0, 5, 16, 2);
       ctx.fillRect(0, 11, 16, 2);

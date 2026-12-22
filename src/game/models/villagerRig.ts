@@ -5,6 +5,7 @@ import {
   getVillagerProfessionRobeTexture,
 } from '../textures/voxelTextures';
 import { VILLAGER_PROFESSION_MAP, VillagerProfessionId } from '../../data/mobs/villagerTrades';
+import { createMobMotionState, stepMobMotion } from './smoothMotion';
 
 export interface VillagerRig {
   root: THREE.Group;
@@ -263,6 +264,8 @@ export function createVillagerRig(scale = 1, profession?: VillagerProfessionId):
   senses.visible = false;
   root.add(senses);
 
+  const motion = createMobMotionState();
+
   return {
     root,
     head,
@@ -280,23 +283,24 @@ export function createVillagerRig(scale = 1, profession?: VillagerProfessionId):
       allMats.forEach((m) => m.emissive.setHex(on ? 0xaa1111 : 0x000000));
     },
     updatePose({ elapsed, walking = 0, panic = false }) {
-      const freq = panic ? 12 : 6.2;
-      const amp = panic ? 0.72 : 0.48 * walking;
-      const stride = Math.sin(elapsed * freq);
-      leftLeg.rotation.x = stride * amp;
-      rightLeg.rotation.x = -stride * amp;
-      armsGroup.position.y = 1.32 + Math.abs(stride) * 0.03 * walking;
-      head.rotation.y = panic
-        ? Math.sin(elapsed * 9) * 0.42
-        : Math.sin(elapsed * 1.4) * 0.14;
-      head.rotation.z = panic ? Math.sin(elapsed * 14) * 0.12 : 0;
+      const m = stepMobMotion(motion, elapsed, panic ? 1 : walking, panic ? 1 : 0, panic ? 10.5 : 5.8);
+      const amp = 0.48 + m.action * 0.24;
+      leftLeg.rotation.x = m.stride * amp;
+      rightLeg.rotation.x = -m.stride * amp;
+      armsGroup.position.y = 1.32 + m.bob * 0.75 + m.breath;
+      head.rotation.y = THREE.MathUtils.lerp(
+        Math.sin(elapsed * 1.25) * 0.14,
+        Math.sin(elapsed * 8.5) * 0.4,
+        m.action
+      );
+      head.rotation.z = Math.sin(elapsed * 12) * 0.1 * m.action + m.stride * 0.03;
       panicIcon.visible = panic;
       if (panic) {
-        panicIcon.position.y = 2.4 + Math.abs(Math.sin(elapsed * 9)) * 0.18;
+        panicIcon.position.y = 2.4 + Math.abs(Math.sin(elapsed * 8.5)) * 0.18;
       }
       if (tradeEmerald.visible) {
         tradeEmerald.rotation.y = elapsed * 2.8;
-        tradeEmerald.position.y = 1.18 + Math.sin(elapsed * 4) * 0.07;
+        tradeEmerald.position.y = 1.18 + Math.sin(elapsed * 3.8) * 0.07;
       }
     },
   };

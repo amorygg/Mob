@@ -322,8 +322,75 @@ export function MobAvatarIcon({ mobId, size = 56, className = '' }: MobAvatarIco
           </>
         )}
 
-        {/* Archetype-specific Eyes & Mouth */}
-        {m.archetype === 'guardian' ? (
+        {/* Species & Archetype-specific Eyes & Mouth */}
+        {mobId === 'phantom' ? (
+          <>
+            <rect x="2" y="0" width="12" height="4" fill="#d4ccb4" />
+            <rect x="6" y="4" width="4" height="5" fill="#d4ccb4" />
+            <rect x="1" y="5" width="5" height="4" fill="#141c2e" />
+            <rect x="10" y="5" width="5" height="4" fill="#141c2e" />
+            <rect x="2" y="6" width="3" height="2" fill="#22e85b" />
+            <rect x="11" y="6" width="3" height="2" fill="#22e85b" />
+            <rect x="3" y="6" width="1" height="1" fill="#c4ffd4" />
+            <rect x="12" y="6" width="1" height="1" fill="#c4ffd4" />
+          </>
+        ) : mobId === 'allay' ? (
+          <>
+            <rect x="3" y="6" width="3" height="5" fill="#e0faff" />
+            <rect x="10" y="6" width="3" height="5" fill="#e0faff" />
+            <rect x="4" y="7" width="1" height="3" fill="#ffffff" />
+            <rect x="11" y="7" width="1" height="3" fill="#ffffff" />
+          </>
+        ) : mobId === 'creaking' ? (
+          <>
+            <rect x="2" y="4" width="3" height="2" fill="#f97316" />
+            <rect x="10" y="5" width="3" height="2" fill="#f97316" />
+            <rect x="5" y="9" width="3" height="2" fill="#f97316" />
+            <rect x="3" y="4" width="1" height="1" fill="#fef08a" />
+            <rect x="11" y="5" width="1" height="1" fill="#fef08a" />
+            <rect x="6" y="9" width="1" height="1" fill="#fef08a" />
+          </>
+        ) : mobId === 'panda' ? (
+          <>
+            <rect x="1" y="4" width="5" height="5" fill="#18181b" />
+            <rect x="10" y="4" width="5" height="5" fill="#18181b" />
+            <rect x="3" y="6" width="1" height="1" fill="#f8fafc" />
+            <rect x="12" y="6" width="1" height="1" fill="#f8fafc" />
+            <rect x="6" y="10" width="4" height="3" fill="#27272a" />
+          </>
+        ) : mobId === 'bee' ? (
+          <>
+            <rect x="0" y="0" width="16" height="3" fill="#3b2611" />
+            <rect x="2" y="5" width="3" height="5" fill="#14100c" />
+            <rect x="11" y="5" width="3" height="5" fill="#14100c" />
+            <rect x="3" y="5" width="1" height="2" fill="#7dd3fc" />
+            <rect x="12" y="5" width="1" height="2" fill="#7dd3fc" />
+          </>
+        ) : mobId === 'breeze' ? (
+          <>
+            <rect x="1" y="4" width="14" height="2" fill="#e0e7ff" />
+            <rect x="3" y="7" width="3" height="2" fill="#facc15" />
+            <rect x="10" y="7" width="3" height="2" fill="#facc15" />
+          </>
+        ) : mobId === 'warden' ? (
+          <>
+            <rect x="2" y="1" width="12" height="2" fill="#d6d3c4" />
+            <rect x="3" y="6" width="10" height="7" fill="#061014" />
+            <rect x="4" y="7" width="2" height="5" fill="#2dd4bf" />
+            <rect x="10" y="7" width="2" height="5" fill="#2dd4bf" />
+          </>
+        ) : mobId === 'slime' ? (
+          <>
+            <rect x="2" y="5" width="3" height="3" fill="#14532d" />
+            <rect x="11" y="5" width="3" height="3" fill="#14532d" />
+            <rect x="6" y="10" width="2" height="2" fill="#14532d" />
+          </>
+        ) : mobId === 'strider' ? (
+          <>
+            <rect x="1" y="9" width="4" height="3" fill="#1c1917" />
+            <rect x="11" y="9" width="4" height="3" fill="#1c1917" />
+          </>
+        ) : m.archetype === 'guardian' ? (
           <>
             <rect x="4" y="4" width="8" height="8" fill="#f8fafc" />
             <rect x="6" y="6" width="4" height="4" fill={e} />
@@ -346,12 +413,11 @@ export function MobAvatarIcon({ mobId, size = 56, className = '' }: MobAvatarIco
           </>
         ) : (
           <>
-            <rect x="3" y="6" width="3" height="3" fill="#0d1117" />
-            <rect x="4" y="7" width="2" height="2" fill={e} />
-            <rect x="10" y="6" width="3" height="3" fill="#0d1117" />
-            <rect x="10" y="7" width="2" height="2" fill={e} />
-            <rect x="5" y="11" width="6" height="3" fill={s} />
-            <rect x="6" y="12" width="4" height="1" fill={a} />
+            <rect x="2" y="6" width="4" height="3" fill="#0d1117" />
+            <rect x="3" y="7" width="2" height="2" fill={e} />
+            <rect x="10" y="6" width="4" height="3" fill="#0d1117" />
+            <rect x="11" y="7" width="2" height="2" fill={e} />
+            <rect x="5" y="11" width="6" height="2" fill={s} />
           </>
         )}
       </svg>

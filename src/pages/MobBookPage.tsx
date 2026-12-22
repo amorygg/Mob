@@ -252,17 +252,24 @@ export function MobBookPage() {
               </>
             ) : (
               <>
-                {primaryBiome === 'caves-deep-dark' && (
+                <Link
+                  to={`/mob/${mobId}/pov`}
+                  onClick={() => soundEngine.playClick()}
+                  className="mc-btn mc-btn-green px-4 py-2.5 text-xs"
+                >
+                  <Eye className="w-4 h-4" /> Become {mobData.name} (POV)
+                </Link>
+                {primaryBiome === 'caves-deep-dark' && mobId !== 'breeze' && (
                   <Link
                     to="/arena/cave"
                     onClick={() => soundEngine.playClick()}
-                    className="mc-btn mc-btn-green px-4 py-2.5 text-xs"
+                    className="mc-btn mc-btn-amber px-4 py-2.5 text-xs"
                   >
-                    <Eye className="w-4 h-4" /> Enter 3D Cave
+                    <Compass className="w-4 h-4" /> 3D Cave Arena
                   </Link>
                 )}
                 <Link
-                  to={`/mobs?biome=${primaryBiome}`}
+                  to={`/biomes?b=${primaryBiome}`}
                   onClick={() => soundEngine.playClick()}
                   className="mc-btn mc-btn-stone px-4 py-2.5 text-xs"
                 >

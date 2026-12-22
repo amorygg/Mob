@@ -18,6 +18,7 @@ import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createWikiMobRig } from '../game/models/wikiMobRig';
+import { dampAngle } from '../game/models/smoothMotion';
 import { WIKI_MOB_MAP } from '../data/mobs/wikiMobs';
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
 import { soundEngine } from '../game/audio/soundEngine';
@@ -120,16 +121,22 @@ export function CaveArenaPage() {
 
     // Live Underground Cave Mobs!
     const wardenRig = createWikiMobRig(WIKI_MOB_MAP.warden.model, 'warden');
-    const wardenPos = new THREE.Vector3(24.5, 2.0, 14.5);
+    const wardenPos = new THREE.Vector3(28.5, 2.0, 14.5);
+    let wardenYaw = 0;
     wardenRig.root.position.copy(wardenPos);
     scene.add(wardenRig.root);
     let distractTarget: THREE.Vector3 | null = null;
     let distractTimer = 0;
 
-    const breezeRig = createWikiMobRig(WIKI_MOB_MAP.breeze.model, 'breeze');
-    const breezePos = new THREE.Vector3(16.0, 2.0, 25.5);
-    breezeRig.root.position.copy(breezePos);
-    scene.add(breezeRig.root);
+    const batRig = createWikiMobRig(WIKI_MOB_MAP.bat.model, 'bat');
+    const batPos = new THREE.Vector3(16.0, 4.4, 24.5);
+    batRig.root.position.copy(batPos);
+    scene.add(batRig.root);
+
+    const glowSquidRig = createWikiMobRig(WIKI_MOB_MAP['glow-squid'].model, 'glow-squid');
+    const glowSquidPos = new THREE.Vector3(8.0, 1.55, 22.0);
+    glowSquidRig.root.position.copy(glowSquidPos);
+    scene.add(glowSquidRig.root);
 
     const spiderRig = createWikiMobRig(WIKI_MOB_MAP['cave-spider'].model, 'cave-spider');
     const spiderPos = new THREE.Vector3(19.5, 2.0, 21.5);
@@ -341,7 +348,7 @@ export function CaveArenaPage() {
         setSubmerged(phys.submerged);
       }
 
-      // Animate Warden (walks toward Snowball vibration or patrols Deep Dark)
+      // Smoothly animate Warden (damp-turns toward Snowball vibration or player)
       if (distractTimer > 0 && distractTarget) {
         distractTimer -= dt;
         const toD = distractTarget.clone().sub(wardenPos).setY(0);
@@ -351,21 +358,29 @@ export function CaveArenaPage() {
           const wz = wardenPos.z + toD.z * 2.8 * dt;
           if (!arena.isWalkableCollision(wx, wardenPos.y, wardenPos.z)) wardenPos.x = wx;
           if (!arena.isWalkableCollision(wardenPos.x, wardenPos.y, wz)) wardenPos.z = wz;
-          wardenRig.root.lookAt(distractTarget.x, 2.0, distractTarget.z);
+          wardenYaw = dampAngle(wardenYaw, Math.atan2(toD.x, toD.z), 5.0, dt);
         }
         wardenRig.updatePose({ elapsed, walking: 1, action: true });
       } else {
-        wardenRig.root.lookAt(pos.x, 2.0, pos.z);
-        wardenRig.updatePose({ elapsed, walking: 0.3, action: false });
+        const toP = pos.clone().sub(wardenPos);
+        wardenYaw = dampAngle(wardenYaw, Math.atan2(toP.x, toP.z), 3.6, dt);
+        wardenRig.updatePose({ elapsed, walking: 0.25, action: false });
       }
       wardenRig.root.position.copy(wardenPos);
+      wardenRig.root.rotation.y = wardenYaw;
 
-      // Animate Breeze leaping in central tunnel
-      breezePos.x = 16.0 + Math.sin(elapsed * 1.4) * 2.5;
-      breezePos.y = 2.0 + Math.abs(Math.sin(elapsed * 3.2)) * 1.1;
-      breezeRig.root.position.copy(breezePos);
-      breezeRig.root.lookAt(pos.x, breezePos.y, pos.z);
-      breezeRig.updatePose({ elapsed, walking: 1, action: true });
+      // Animate Cave Bat fluttering near cavern ceiling & Glow Squid drifting in pool
+      batPos.x = 16.0 + Math.sin(elapsed * 1.9) * 3.2;
+      batPos.y = 4.3 + Math.sin(elapsed * 3.4) * 0.45;
+      batPos.z = 24.5 + Math.cos(elapsed * 1.4) * 2.0;
+      batRig.root.position.copy(batPos);
+      batRig.root.rotation.y = elapsed * 1.2;
+      batRig.updatePose({ elapsed, walking: 1, action: true });
+
+      glowSquidPos.y = 1.45 + Math.sin(elapsed * 1.6) * 0.25;
+      glowSquidRig.root.position.copy(glowSquidPos);
+      glowSquidRig.root.rotation.y = elapsed * 0.5;
+      glowSquidRig.updatePose({ elapsed, walking: 1, action: false });
 
       // Animate Cave Spider scuttling
       spiderPos.z = 21.5 + Math.cos(elapsed * 1.6) * 2.2;
@@ -417,8 +432,8 @@ export function CaveArenaPage() {
             <span className="text-sm sm:text-base text-[#e0f2dc]">{log}</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <Link to="/mobs?biome=caves-deep-dark" className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
-              <Compass className="w-3.5 h-3.5 text-[#38bdf8]" /> Cave Mobs
+            <Link to="/biomes?b=caves-deep-dark" className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
+              <Compass className="w-3.5 h-3.5 text-[#38bdf8]" /> All Biomes
             </Link>
             <button onClick={restartCave} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
               <RotateCcw className="w-3.5 h-3.5" />

@@ -5,6 +5,7 @@ import {
   getWikiMobFaceTexture,
   getWikiMobBodyTexture,
 } from '../textures/mobFaceTextures';
+import { createMobMotionState, stepMobMotion } from './smoothMotion';
 
 export interface WikiMobRig {
   root: THREE.Group;
@@ -120,8 +121,10 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
     legs?: THREE.Group[];
     arms?: THREE.Group[];
     wings?: [THREE.Group, THREE.Group];
+    wingTips?: [THREE.Group, THREE.Group];
     head?: THREE.Group;
     tail?: THREE.Group;
+    tailTip?: THREE.Group;
     shellLid?: THREE.Group;
     orbit?: THREE.Group;
     orbitInner?: THREE.Group;
@@ -297,6 +300,108 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
       return p;
     });
     animParts.legs = legs;
+  } else if (mobId === 'phantom') {
+    // Authentic Minecraft Phantom: exposed bone ribcage torso, separate pale-topped skull head
+    // with blazing neon-green eyes, dual-jointed arched membrane wings + 2-segment undulating whip tail!
+    const core = new THREE.Group();
+    core.position.set(0, 1.25, 0);
+
+    const boneMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xd4ccb4, 'stone', 819),
+    });
+    const wingMembraneMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0x2a3b61, 'cloth', 820),
+    });
+
+    // Sleek ribbed Phantom body
+    const torso = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.24, 0.88),
+      [primaryMat, primaryMat, bodyTexMat, boneMat, primaryMat, primaryMat]
+    );
+    core.add(torso);
+
+    // Separate angled Phantom Head projecting forward with glowing neon-green eyes!
+    const head = new THREE.Group();
+    head.position.set(0, -0.02, 0.62);
+    const skull = boxWithFrontFace(0.52, 0.28, 0.44, primaryMat, faceMat, boneMat, secondaryMat);
+    head.add(skull);
+    core.add(head);
+    animParts.head = head;
+
+    // Dual-jointed sweeping Phantom Wings (Inner Wing + Outer Wing Tip with pale bone leading edge!)
+    const makePhantomWing = (side: -1 | 1) => {
+      const inner = new THREE.Group();
+      inner.position.set(side * 0.28, 0.04, 0.08);
+      const innerMem = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.72), wingMembraneMat);
+      innerMem.position.set(side * 0.34, 0, -0.04);
+      const innerBone = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.1), boneMat);
+      innerBone.position.set(side * 0.35, 0.01, 0.31);
+      inner.add(innerMem, innerBone);
+
+      const tip = new THREE.Group();
+      tip.position.set(side * 0.68, 0, 0);
+      const tipMem = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.045, 0.56), primaryMat);
+      tipMem.position.set(side * 0.43, 0, -0.08);
+      const tipBone = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.06, 0.08), boneMat);
+      tipBone.position.set(side * 0.43, 0.01, 0.19);
+      tip.add(tipMem, tipBone);
+      inner.add(tip);
+      return { inner, tip };
+    };
+    const wL = makePhantomWing(-1);
+    const wR = makePhantomWing(1);
+    core.add(wL.inner, wR.inner);
+    animParts.wings = [wL.inner, wR.inner];
+    animParts.wingTips = [wL.tip, wR.tip];
+
+    // 2-segment undulating bony Phantom whip tail!
+    const tail = new THREE.Group();
+    tail.position.set(0, 0.02, -0.44);
+    const tSeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, 0.54), bodyTexMat);
+    tSeg1.position.z = -0.27;
+    const tailTip = new THREE.Group();
+    tailTip.position.set(0, 0, -0.54);
+    const tSeg2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.48), boneMat);
+    tSeg2.position.z = -0.24;
+    tailTip.add(tSeg2);
+    tail.add(tSeg1, tailTip);
+    core.add(tail);
+    animParts.tail = tail;
+    animParts.tailTip = tailTip;
+
+    modelGroup.add(core);
+    animParts.bodyBounce = core;
+  } else if (mobId === 'bat') {
+    // Authentic Minecraft Cave Bat: tiny fuzzy body, pointy bat ears & arched notched wings!
+    const core = new THREE.Group();
+    core.position.set(0, 1.25, 0);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.24), primaryMat);
+    const head = new THREE.Group();
+    head.position.set(0, 0.3, 0.04);
+    const skull = boxWithFrontFace(0.34, 0.3, 0.3, primaryMat, faceMat);
+    const earL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.06), secondaryMat);
+    earL.position.set(-0.12, 0.21, 0);
+    const earR = earL.clone();
+    earR.position.x = 0.12;
+    head.add(skull, earL, earR);
+    core.add(body, head);
+    animParts.head = head;
+
+    const wL = new THREE.Group();
+    wL.position.set(-0.16, 0.1, -0.02);
+    const wmL = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.34, 0.04), secondaryMat);
+    wmL.position.x = -0.37;
+    wL.add(wmL);
+    const wR = new THREE.Group();
+    wR.position.set(0.16, 0.1, -0.02);
+    const wmR = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.34, 0.04), secondaryMat);
+    wmR.position.x = 0.37;
+    wR.add(wmR);
+    core.add(wL, wR);
+    animParts.wings = [wL, wR];
+
+    modelGroup.add(core);
+    animParts.bodyBounce = core;
   } else if (mobId === 'breeze') {
     // Authentic Minecraft Breeze: hooded floating head + spinning tapered tornado vortex rings!
     const core = new THREE.Group();
@@ -1198,83 +1303,109 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
   const senses = makeSenses(cfg.accent, 1.15 * sc, 1.15);
   root.add(senses);
 
+  const motion = createMobMotionState();
+
   return {
     root,
     setSensesVisible(on: boolean) {
       senses.visible = on;
     },
     updatePose({ elapsed, walking = 0, action = false }) {
-      const speed = action ? 1.8 : 1.0;
-      const t = elapsed * speed;
+      const m = stepMobMotion(motion, elapsed, walking, action ? 1 : 0, 6.4);
+      const t = elapsed * (1 + m.action * 0.55);
+
+      // Gentle smooth stride body lean & vertical micro-bob for grounded mobs
+      if (!animParts.bodyBounce) {
+        modelGroup.position.y = m.bob * 0.85 * sc;
+        modelGroup.rotation.z = m.stride * 0.032;
+      }
 
       if (animParts.legs) {
-        const stride = Math.sin(t * 7.5) * (action ? 0.65 : 0.45 * walking);
+        const stride = m.stride * (0.48 + m.action * 0.2);
         animParts.legs.forEach((leg, i) => {
           leg.rotation.x = i % 2 === 0 ? stride : -stride;
         });
       }
       if (animParts.arms) {
-        const sw = action
-          ? -Math.PI * 0.55 + Math.sin(t * 10) * 0.35
-          : Math.sin(t * 5) * 0.38 * walking;
-        animParts.arms[0].rotation.x = sw;
-        animParts.arms[1].rotation.x = action ? sw : -sw;
+        const walkSw = m.stride * 0.42;
+        const actSw = -Math.PI * 0.52 + Math.sin(t * 8.5) * 0.28;
+        animParts.arms[0].rotation.x = THREE.MathUtils.lerp(walkSw, actSw, m.action) + m.breath;
+        animParts.arms[1].rotation.x = THREE.MathUtils.lerp(-walkSw, actSw, m.action) - m.breath;
       }
       if (animParts.wings) {
-        const isFastBug = mobId === 'bee' || mobId === 'allay' || mobId === 'vex';
-        const flapFreq = isFastBug ? (action ? 28 : 18) : action ? 14 : 8;
-        const flapAmp = isFastBug ? 0.75 : 0.56;
-        const flap = Math.sin(t * flapFreq) * flapAmp;
+        const isFastBug = mobId === 'bee' || mobId === 'allay' || mobId === 'vex' || mobId === 'bat';
+        const flapFreq = isFastBug ? 20 + m.action * 8 : mobId === 'phantom' ? 4.8 + m.action * 2.5 : 7.5 + m.action * 5;
+        const flapAmp = isFastBug ? 0.72 : mobId === 'phantom' ? 0.44 : 0.52;
+        const flap = Math.sin(elapsed * flapFreq) * flapAmp;
         animParts.wings[0].rotation.z = flap;
         animParts.wings[1].rotation.z = -flap;
+        if (animParts.wingTips) {
+          // Graceful outer wing-tip phase lag for Phantom!
+          const tipFlap = Math.sin(elapsed * flapFreq - 0.85) * 0.46;
+          animParts.wingTips[0].rotation.z = tipFlap;
+          animParts.wingTips[1].rotation.z = -tipFlap;
+        }
       }
       if (animParts.tail) {
-        animParts.tail.rotation.y = Math.sin(t * 6.5) * 0.38;
+        if (mobId === 'phantom') {
+          animParts.tail.rotation.x = Math.sin(elapsed * 4.8 - 0.6) * 0.22;
+          if (animParts.tailTip) {
+            animParts.tailTip.rotation.x = Math.sin(elapsed * 4.8 - 1.4) * 0.28;
+          }
+        } else {
+          animParts.tail.rotation.y = Math.sin(elapsed * (5.2 + m.walk * 2.4)) * (0.28 + m.walk * 0.14);
+        }
       }
       if (animParts.head) {
-        animParts.head.rotation.y = Math.sin(t * 1.6) * 0.2;
+        animParts.head.rotation.y = Math.sin(elapsed * 1.35) * 0.18;
+        animParts.head.rotation.x = m.breath * 1.4;
       }
       if (animParts.ears) {
-        const bob = Math.sin(t * 5.2) * 0.14;
+        const bob = Math.sin(m.phase * 0.85) * 0.14;
         animParts.ears[0].rotation.z = bob;
         animParts.ears[1].rotation.z = -bob;
       }
       if (animParts.jaw) {
-        animParts.jaw.rotation.x = action ? 0.38 + Math.sin(t * 8) * 0.15 : 0.08 + Math.sin(t * 2) * 0.06;
+        animParts.jaw.rotation.x =
+          THREE.MathUtils.lerp(0.08, 0.36, m.action) + Math.sin(elapsed * 2.4) * 0.06;
       }
       if (animParts.wardenHeart) {
-        const pulse = 1 + Math.sin(t * (action ? 9 : 3.2)) * 0.08;
+        const pulse = 1 + Math.sin(elapsed * (3.2 + m.action * 5.0)) * 0.085;
         animParts.wardenHeart.scale.set(pulse, pulse, 1);
       }
       if (animParts.orbit) {
-        animParts.orbit.rotation.y = t * (action ? 5.5 : 2.6);
+        animParts.orbit.rotation.y = elapsed * (2.4 + m.action * 2.6);
       }
       if (animParts.orbitInner) {
-        animParts.orbitInner.rotation.y = -t * (action ? 7.2 : 3.6);
+        animParts.orbitInner.rotation.y = -elapsed * (3.4 + m.action * 3.0);
       }
       if (animParts.tentacles) {
         animParts.tentacles.forEach((tp, idx) => {
-          tp.rotation.x = Math.sin(t * 4.5 + idx) * 0.34;
+          tp.rotation.x = Math.sin(elapsed * 3.6 + idx * 0.7) * 0.32;
         });
       }
       if (animParts.spikes) {
-        const ext = action ? 1.24 : 1.0 + Math.sin(t * 3.5) * 0.08;
+        const ext = THREE.MathUtils.lerp(1.0 + Math.sin(elapsed * 3.2) * 0.08, 1.26, m.action);
         animParts.spikes.forEach((sp) => sp.scale.set(1, ext, 1));
       }
       if (animParts.shellLid) {
-        animParts.shellLid.position.y = action ? 1.12 : 0.72 + Math.sin(t * 2) * 0.08;
-        animParts.shellLid.rotation.y = action ? t * 2.5 : 0;
+        animParts.shellLid.position.y = THREE.MathUtils.lerp(
+          0.72 + Math.sin(elapsed * 2) * 0.08,
+          1.12,
+          m.action
+        );
+        animParts.shellLid.rotation.y = m.action * elapsed * 2.2;
       }
       if (animParts.magmaSlices) {
-        const hop = Math.abs(Math.sin(t * (action ? 5.5 : 2.8)));
-        const spread = hop * (action ? 0.22 : 0.11);
+        const hop = Math.abs(Math.sin(elapsed * (2.6 + m.action * 2.2)));
+        const spread = hop * (0.1 + m.action * 0.14);
         animParts.magmaSlices.forEach((sl, idx) => {
           sl.position.y = -0.34 + idx * (0.23 + spread);
         });
       }
       if (animParts.segments) {
         animParts.segments.forEach((seg, idx) => {
-          seg.position.x = Math.sin(t * (action ? 14 : 8) - idx * 0.9) * 0.09;
+          seg.position.x = Math.sin(elapsed * (7.5 + m.action * 4.5) - idx * 0.9) * 0.085;
         });
       }
       if (animParts.bodyBounce) {
@@ -1289,7 +1420,7 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
                   ? 0.85
                   : 1.12;
         animParts.bodyBounce.position.y =
-          baseY + Math.abs(Math.sin(t * (action ? 6.5 : 3))) * (action ? 0.34 : 0.14);
+          baseY + Math.sin(elapsed * (2.6 + m.action * 2.8)) * (0.12 + m.action * 0.16);
       }
     },
   };

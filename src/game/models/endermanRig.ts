@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getVoxelTextures } from '../textures/voxelTextures';
 import { getEndermanSkinTexture } from '../textures/mobFaceTextures';
+import { createMobMotionState, stepMobMotion } from './smoothMotion';
 
 export interface EndermanRig {
   root: THREE.Group;
@@ -154,6 +155,8 @@ export function createEndermanRig(scale = 1): EndermanRig {
   sensesGroup.add(ring, gazeBeam);
   root.add(sensesGroup);
 
+  const motion = createMobMotionState();
+
   return {
     root,
     head,
@@ -177,31 +180,33 @@ export function createEndermanRig(scale = 1): EndermanRig {
       sensesGroup.visible = visible;
     },
     updatePose({ elapsed, walking = 0, angry = 0 }) {
-      const stride = Math.sin(elapsed * 7.0) * walking * 0.52;
+      const m = stepMobMotion(motion, elapsed, walking, angry, 6.2);
+      const stride = m.stride * 0.48;
       leftLeg.rotation.x = stride;
       rightLeg.rotation.x = -stride;
 
-      if (heldBlock.visible && angry < 0.3) {
-        leftArm.rotation.x = -0.58;
-        rightArm.rotation.x = -0.58;
+      if (heldBlock.visible && m.action < 0.3) {
+        leftArm.rotation.x = -0.58 + m.breath;
+        rightArm.rotation.x = -0.58 + m.breath;
         leftArm.rotation.z = 0.12;
         rightArm.rotation.z = -0.12;
       } else {
-        leftArm.rotation.x = -stride * 0.5 - angry * 0.9;
-        rightArm.rotation.x = stride * 0.5 - angry * 0.9;
-        leftArm.rotation.z = angry * -0.15;
-        rightArm.rotation.z = angry * 0.15;
+        leftArm.rotation.x = -stride * 0.45 - m.action * 0.9;
+        rightArm.rotation.x = stride * 0.45 - m.action * 0.9;
+        leftArm.rotation.z = m.action * -0.15;
+        rightArm.rotation.z = m.action * 0.15;
       }
 
-      // Dramatic screaming unhinged jaw & head shiver when stared at!
-      jaw.position.y = 0.06 - angry * 0.24;
-      innerMouth.visible = angry > 0.18;
-      head.position.x = angry > 0.2 ? Math.sin(elapsed * 55) * 0.05 * angry : 0;
-      head.position.y = 2.22 + angry * 0.18;
+      // Smooth screaming unhinged jaw, gentle eerie head tilt & orbiting Ender particles!
+      jaw.position.y = 0.06 - m.action * 0.24;
+      innerMouth.visible = m.action > 0.18;
+      head.position.x = m.action > 0.2 ? Math.sin(elapsed * 52) * 0.045 * m.action : 0;
+      head.position.y = 2.22 + m.action * 0.18 + m.bob * 0.65 + m.breath;
+      head.rotation.z = Math.sin(elapsed * 1.1) * 0.06 * (1 - m.action * 0.6);
 
       // Orbiting violet Ender particles!
       for (const p of enderParticles) {
-        const ang = elapsed * p.speed * (1 + angry * 1.4) + p.phase;
+        const ang = elapsed * p.speed * (1 + m.action * 1.4) + p.phase;
         p.mesh.position.set(
           Math.cos(ang) * p.radius,
           p.yBase + Math.sin(elapsed * 2.2 + p.phase) * 0.22,

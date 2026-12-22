@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getVoxelTextures } from '../textures/voxelTextures';
+import { createMobMotionState, stepMobMotion } from './smoothMotion';
 
 export type SkeletonVariant = 'normal' | 'stray' | 'wither' | 'bogged';
 
@@ -244,6 +245,8 @@ export function createSkeletonRig(scale = 1, variant: SkeletonVariant = 'normal'
   sensesGroup.add(outer, fleeRing);
   root.add(sensesGroup);
 
+  const motion = createMobMotionState();
+
   return {
     root,
     spine,
@@ -280,22 +283,24 @@ export function createSkeletonRig(scale = 1, variant: SkeletonVariant = 'normal'
       });
     },
     updatePose({ elapsed, aiming = 0.7, walking = 0 }) {
-      const stride = Math.sin(elapsed * 7.5) * walking;
-      leftLegRig.hip.rotation.x = stride * 0.58;
-      rightLegRig.hip.rotation.x = -stride * 0.58;
-      leftLegRig.knee.rotation.x = Math.max(0, -stride) * 0.5;
-      rightLegRig.knee.rotation.x = Math.max(0, stride) * 0.5;
+      const m = stepMobMotion(motion, elapsed, walking, aiming, 6.8);
+      leftLegRig.hip.rotation.x = m.stride * 0.56;
+      rightLegRig.hip.rotation.x = -m.stride * 0.56;
+      leftLegRig.knee.rotation.x = Math.max(0, -m.stride) * 0.48;
+      rightLegRig.knee.rotation.x = Math.max(0, m.stride) * 0.48;
 
-      // Archer stance: raises bow arm forward & pulls string arm across chest!
-      rightArmRig.shoulder.rotation.x = THREE.MathUtils.lerp(-0.2, -Math.PI * 0.48, aiming);
+      // Smoothly eased archer stance with organic shoulder breathing
+      rightArmRig.shoulder.rotation.x = THREE.MathUtils.lerp(-0.18, -Math.PI * 0.48, m.action) + m.breath;
       rightArmRig.elbow.rotation.x = -0.15;
-      leftArmRig.shoulder.rotation.x = THREE.MathUtils.lerp(-0.2, -Math.PI * 0.46, aiming);
-      leftArmRig.shoulder.rotation.y = THREE.MathUtils.lerp(0, 0.42, aiming);
-      leftArmRig.elbow.rotation.x = THREE.MathUtils.lerp(-0.15, -0.55, aiming);
+      leftArmRig.shoulder.rotation.x = THREE.MathUtils.lerp(-0.18, -Math.PI * 0.46, m.action) - m.breath;
+      leftArmRig.shoulder.rotation.y = THREE.MathUtils.lerp(0, 0.42, m.action);
+      leftArmRig.elbow.rotation.x = THREE.MathUtils.lerp(-0.15, -0.55, m.action);
 
-      // Subtle skeletal clatter breathing & jaw chatter
-      spine.position.y = 0.78 + Math.sin(elapsed * 3.2) * 0.015;
-      jaw.rotation.x = 0.08 + Math.abs(Math.sin(elapsed * 4.5)) * 0.12 * aiming;
+      // Smooth torso bob, subtle stride lean & gentle head scan
+      spine.position.y = 0.78 + m.bob + m.breath;
+      spine.rotation.z = m.stride * 0.04;
+      head.rotation.y = Math.sin(elapsed * 1.15) * 0.12 * (1 - m.action * 0.65);
+      jaw.rotation.x = 0.06 + Math.abs(Math.sin(elapsed * 3.8)) * 0.1 * m.action;
     },
   };
 }

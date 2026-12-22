@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createMobMotionState, stepMobMotion } from './smoothMotion';
 
 export interface CreeperRig {
   root: THREE.Group;
@@ -156,6 +157,7 @@ export function createCreeperRig(scale = 1): CreeperRig {
   root.add(sensesGroup);
 
   let isHurt = false;
+  const motion = createMobMotionState();
 
   return {
     root,
@@ -178,11 +180,18 @@ export function createCreeperRig(scale = 1): CreeperRig {
       sensesGroup.visible = visible;
     },
     updatePose({ elapsed, walking = 0, fuse = 0 }) {
-      const stride = Math.sin(elapsed * 8.5) * walking * 0.55;
+      const m = stepMobMotion(motion, elapsed, walking, fuse, 7.6);
+      const stride = m.stride * 0.54;
       legs[0].rotation.x = stride;
       legs[1].rotation.x = -stride;
       legs[2].rotation.x = -stride;
       legs[3].rotation.x = stride;
+
+      // Smooth stalking torso sway & head tilt
+      bodyGroup.position.y = m.bob * 0.85;
+      bodyGroup.rotation.z = m.stride * 0.045;
+      head.rotation.y = Math.sin(elapsed * 1.35) * 0.14 * (1 - fuse * 0.7);
+      head.rotation.x = m.breath * 1.4;
 
       // Iconic Creeper swelling & white-flash countdown!
       if (fuse > 0.01) {
@@ -190,17 +199,17 @@ export function createCreeperRig(scale = 1): CreeperRig {
         bodyGroup.scale.set(swell, 1 - fuse * 0.08, swell);
         const flashWhite = Math.sin(elapsed * (18 + fuse * 28)) > 0;
         if (!isHurt) {
-          for (const m of materials) {
-            m.emissive.setHex(flashWhite ? 0xffffff : 0x000000);
-            m.emissiveIntensity = flashWhite ? 0.85 : 0;
+          for (const mat of materials) {
+            mat.emissive.setHex(flashWhite ? 0xffffff : 0x000000);
+            mat.emissiveIntensity = flashWhite ? 0.85 : 0;
           }
         }
       } else {
-        bodyGroup.scale.set(1, 1 + Math.sin(elapsed * 2.4) * 0.015, 1);
+        bodyGroup.scale.set(1, 1 + m.breath, 1);
         if (!isHurt) {
-          for (const m of materials) {
-            m.emissive.setHex(0x000000);
-            m.emissiveIntensity = 0;
+          for (const mat of materials) {
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
           }
         }
       }

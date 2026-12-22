@@ -26,7 +26,7 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
   const navItems = [
     { to: '/', label: t.nav.home },
     { to: '/mobs', label: t.nav.catalog },
-    { to: '/arena/cave', label: '3D Cave' },
+    { to: '/biomes', label: lang === 'id' ? 'Bioma & Dungeon' : 'Biomes & Dungeons' },
     { to: '/mob/zombie/siege', label: t.nav.siege },
     { to: '/quiz', label: t.nav.quiz },
     { to: '/about', label: t.nav.about },
@@ -76,6 +76,7 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
             {navItems.map((item) => {
               const active =
                 pathname === item.to ||
+                (item.to === '/biomes' && pathname === '/arena/cave') ||
                 (item.to === '/mobs' &&
                   pathname.startsWith('/mob/') &&
                   pathname !== '/mob/zombie/siege');

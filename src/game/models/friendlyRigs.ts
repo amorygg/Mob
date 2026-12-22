@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getPixelShadedTexture } from '../textures/voxelTextures';
+import { createMobMotionState, stepMobMotion } from './smoothMotion';
 import {
   getIronGolemFaceTexture,
   getIronGolemChestTexture,
@@ -177,6 +178,8 @@ export function createIronGolemRig(scale = 1): IronGolemRig {
   const senses = createSensesRing(0xe2e8f0, 2.35, 1.45);
   root.add(senses);
 
+  const golemMotion = createMobMotionState();
+
   return {
     root,
     setPoppyVisible(on: boolean) {
@@ -194,25 +197,26 @@ export function createIronGolemRig(scale = 1): IronGolemRig {
       flashMats.forEach((m) => m.emissive.setHex(on ? 0xaa2222 : 0x000000));
     },
     updatePose({ elapsed, walking = 0, attackSwing = 0, offeringPoppy = false }) {
-      const stride = Math.sin(elapsed * 4.2);
-      leftLeg.rotation.x = stride * 0.42 * walking;
-      rightLeg.rotation.x = -stride * 0.42 * walking;
-      torso.position.y = 1.62 + Math.abs(stride) * 0.04 * walking;
+      const m = stepMobMotion(golemMotion, elapsed, walking, offeringPoppy ? 1 : 0, 4.0);
+      leftLeg.rotation.x = m.stride * 0.42;
+      rightLeg.rotation.x = -m.stride * 0.42;
+      torso.position.y = 1.62 + m.bob * 0.8 + m.breath;
+      torso.rotation.z = m.stride * 0.03;
 
       if (attackSwing > 0.01) {
-        // Massive double-arm uppercut swing!
         const lift = -Math.PI * 0.85 * Math.sin(attackSwing * Math.PI);
         leftArm.rotation.x = lift;
         rightArm.rotation.x = lift;
-      } else if (offeringPoppy) {
-        poppyGroup.visible = true;
-        leftArm.rotation.x = Math.sin(elapsed * 1.5) * 0.06;
-        rightArm.rotation.x = -Math.PI * 0.44 + Math.sin(elapsed * 2.5) * 0.04;
       } else {
-        leftArm.rotation.x = -stride * 0.46 * walking;
-        rightArm.rotation.x = stride * 0.46 * walking;
+        if (offeringPoppy) poppyGroup.visible = true;
+        leftArm.rotation.x = THREE.MathUtils.lerp(-m.stride * 0.46, Math.sin(elapsed * 1.4) * 0.05, m.action);
+        rightArm.rotation.x = THREE.MathUtils.lerp(
+          m.stride * 0.46,
+          -Math.PI * 0.44 + Math.sin(elapsed * 2.2) * 0.04,
+          m.action
+        );
       }
-      head.rotation.y = Math.sin(elapsed * 1.1) * 0.14;
+      head.rotation.y = Math.sin(elapsed * 1.05) * 0.14;
     },
   };
 }
@@ -303,6 +307,8 @@ export function createPigRig(scale = 1): PigRig {
   const senses = createSensesRing(0xf9a8d4, 0.78, 1.0);
   root.add(senses);
 
+  const pigMotion = createMobMotionState();
+
   return {
     root,
     setSaddled(on: boolean) {
@@ -315,13 +321,15 @@ export function createPigRig(scale = 1): PigRig {
       flashMats.forEach((m) => m.emissive.setHex(on ? 0xaa1111 : 0x000000));
     },
     updatePose({ elapsed, walking = 0, eating = false }) {
-      const s = Math.sin(elapsed * 8.5) * 0.55 * walking;
+      const m = stepMobMotion(pigMotion, elapsed, walking, eating ? 1 : 0, 7.6);
+      const s = m.stride * 0.54;
       legs[0].rotation.x = s;
       legs[1].rotation.x = -s;
       legs[2].rotation.x = -s;
       legs[3].rotation.x = s;
-      head.rotation.x = eating ? 0.52 + Math.sin(elapsed * 12) * 0.12 : Math.sin(elapsed * 2) * 0.05;
-      head.rotation.y = eating ? 0 : Math.sin(elapsed * 1.5) * 0.16;
+      body.position.y = 0.56 + m.bob * 0.65;
+      head.rotation.x = THREE.MathUtils.lerp(Math.sin(elapsed * 1.8) * 0.05, 0.52 + Math.sin(elapsed * 10) * 0.1, m.action);
+      head.rotation.y = Math.sin(elapsed * 1.4) * 0.16 * (1 - m.action);
     },
   };
 }
@@ -400,6 +408,8 @@ export function createCowRig(scale = 1): CowRig {
   const senses = createSensesRing(0xd6b48c, 1.25, 1.15);
   root.add(senses);
 
+  const cowMotion = createMobMotionState();
+
   return {
     root,
     setSensesVisible(on: boolean) {
@@ -409,14 +419,16 @@ export function createCowRig(scale = 1): CowRig {
       flashMats.forEach((m) => m.emissive.setHex(on ? 0xaa1111 : 0x000000));
     },
     updatePose({ elapsed, walking = 0, grazing = false }) {
-      const s = Math.sin(elapsed * 5.6) * 0.44 * walking;
+      const m = stepMobMotion(cowMotion, elapsed, walking, grazing ? 1 : 0, 5.2);
+      const s = m.stride * 0.44;
       legs[0].rotation.x = s;
       legs[1].rotation.x = -s;
       legs[2].rotation.x = -s;
       legs[3].rotation.x = s;
-      head.rotation.x = grazing ? 0.68 + Math.sin(elapsed * 8) * 0.1 : Math.sin(elapsed * 1.4) * 0.05;
-      head.rotation.y = grazing ? 0 : Math.sin(elapsed * 1.1) * 0.16;
-      tail.rotation.z = Math.sin(elapsed * 3.5) * 0.25;
+      body.position.y = 0.92 + m.bob * 0.55;
+      head.rotation.x = THREE.MathUtils.lerp(Math.sin(elapsed * 1.3) * 0.05, 0.65 + Math.sin(elapsed * 7) * 0.08, m.action);
+      head.rotation.y = Math.sin(elapsed * 1.05) * 0.16 * (1 - m.action);
+      tail.rotation.z = Math.sin(elapsed * 3.2) * 0.25;
     },
   };
 }
@@ -512,6 +524,8 @@ export function createCatRig(scale = 1): CatRig {
   const senses = createSensesRing(0xfb923c, 0.56, 0.9);
   root.add(senses);
 
+  const catMotion = createMobMotionState();
+
   return {
     root,
     setTamed(on: boolean) {
@@ -524,27 +538,18 @@ export function createCatRig(scale = 1): CatRig {
       flashMats.forEach((m) => m.emissive.setHex(on ? 0xaa1111 : 0x000000));
     },
     updatePose({ elapsed, walking = 0, sitting = false }) {
-      if (sitting) {
-        torsoGroup.rotation.x = -0.58;
-        torsoGroup.position.y = 0.42;
-        legs[0].rotation.x = -0.15;
-        legs[1].rotation.x = -0.15;
-        legs[2].rotation.x = -1.25;
-        legs[3].rotation.x = -1.25;
-        tailPivot.rotation.x = 0.25;
-        tailPivot.rotation.y = Math.sin(elapsed * 3.0) * 0.45;
-      } else {
-        torsoGroup.rotation.x = 0;
-        torsoGroup.position.y = 0.36;
-        const s = Math.sin(elapsed * 9.5) * 0.6 * walking;
-        legs[0].rotation.x = s;
-        legs[1].rotation.x = -s;
-        legs[2].rotation.x = -s;
-        legs[3].rotation.x = s;
-        tailPivot.rotation.x = 0.65 + Math.sin(elapsed * 4.5) * 0.16;
-        tailPivot.rotation.y = Math.sin(elapsed * 3.2) * 0.3;
-      }
-      head.rotation.y = Math.sin(elapsed * 1.8) * 0.22;
+      const m = stepMobMotion(catMotion, elapsed, sitting ? 0 : walking, sitting ? 1 : 0, 8.2);
+      const sit = m.action;
+      const s = m.stride * 0.58 * (1 - sit);
+      torsoGroup.rotation.x = THREE.MathUtils.lerp(0, -0.58, sit);
+      torsoGroup.position.y = THREE.MathUtils.lerp(0.36 + m.bob * 0.5, 0.42, sit);
+      legs[0].rotation.x = THREE.MathUtils.lerp(s, -0.15, sit);
+      legs[1].rotation.x = THREE.MathUtils.lerp(-s, -0.15, sit);
+      legs[2].rotation.x = THREE.MathUtils.lerp(-s, -1.25, sit);
+      legs[3].rotation.x = THREE.MathUtils.lerp(s, -1.25, sit);
+      tailPivot.rotation.x = THREE.MathUtils.lerp(0.65 + Math.sin(elapsed * 4.2) * 0.15, 0.25, sit);
+      tailPivot.rotation.y = Math.sin(elapsed * 3.0) * 0.38;
+      head.rotation.y = Math.sin(elapsed * 1.6) * 0.2;
     },
   };
 }
@@ -642,6 +647,8 @@ export function createWolfRig(scale = 1): WolfRig {
   const senses = createSensesRing(0xcbd5e1, 0.68, 1.05);
   root.add(senses);
 
+  const wolfMotion = createMobMotionState();
+
   return {
     root,
     setTamed(on: boolean) {
@@ -658,28 +665,20 @@ export function createWolfRig(scale = 1): WolfRig {
       flashMats.forEach((m) => m.emissive.setHex(on ? 0xaa1111 : 0x000000));
     },
     updatePose({ elapsed, walking = 0, sitting = false, healthRatio = 1 }) {
+      const m = stepMobMotion(wolfMotion, elapsed, sitting ? 0 : walking, sitting ? 1 : 0, 8.0);
+      const sit = m.action;
       const clampedHp = THREE.MathUtils.clamp(healthRatio, 0, 1);
-      // High tail = full HP, drooping tail = low HP!
       tailPivot.rotation.x = -0.55 + clampedHp * 1.15;
-      tailPivot.rotation.y = Math.sin(elapsed * 7.5) * 0.32;
+      tailPivot.rotation.y = Math.sin(elapsed * 6.8) * 0.3;
 
-      if (sitting) {
-        torsoGroup.rotation.x = -0.52;
-        torsoGroup.position.y = 0.54;
-        legs[0].rotation.x = -0.1;
-        legs[1].rotation.x = -0.1;
-        legs[2].rotation.x = -1.2;
-        legs[3].rotation.x = -1.2;
-      } else {
-        torsoGroup.rotation.x = 0;
-        torsoGroup.position.y = 0.5;
-        const s = Math.sin(elapsed * 9.0) * 0.62 * walking;
-        legs[0].rotation.x = s;
-        legs[1].rotation.x = -s;
-        legs[2].rotation.x = -s;
-        legs[3].rotation.x = s;
-      }
-      head.rotation.z = Math.sin(elapsed * 1.6) * 0.14;
+      const s = m.stride * 0.6 * (1 - sit);
+      torsoGroup.rotation.x = THREE.MathUtils.lerp(0, -0.52, sit);
+      torsoGroup.position.y = THREE.MathUtils.lerp(0.5 + m.bob * 0.6, 0.54, sit);
+      legs[0].rotation.x = THREE.MathUtils.lerp(s, -0.1, sit);
+      legs[1].rotation.x = THREE.MathUtils.lerp(-s, -0.1, sit);
+      legs[2].rotation.x = THREE.MathUtils.lerp(-s, -1.2, sit);
+      legs[3].rotation.x = THREE.MathUtils.lerp(s, -1.2, sit);
+      head.rotation.z = Math.sin(elapsed * 1.5) * 0.13;
     },
   };
 }

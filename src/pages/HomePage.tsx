@@ -209,8 +209,8 @@ export function HomePage() {
             <Link to="/mobs" className="mc-btn mc-btn-amber px-3 py-1.5 text-[11px]">
               {t.nav.catalog}
             </Link>
-            <Link to="/arena/cave" className="mc-btn mc-btn-green px-3 py-1.5 text-[11px]">
-              3D Cave
+            <Link to="/biomes" className="mc-btn mc-btn-green px-3 py-1.5 text-[11px]">
+              {lang === 'id' ? 'Bioma & Dungeon' : 'Biomes & Dungeons'}
             </Link>
             <Link to="/mob/zombie/siege" className="mc-btn mc-btn-danger px-3 py-1.5 text-[11px]">
               {t.nav.siege}

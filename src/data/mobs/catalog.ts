@@ -83,11 +83,11 @@ export const BIOME_INFO: Record<
     desc: 'Mossy marshes, Witch Huts, Frogs, Slimes, Bogged, Cats, & Mooshrooms',
   },
   'caves-deep-dark': {
-    name: 'Caves, Deep Dark & Trials',
-    nameId: 'Gua, Deep Dark & Trial',
+    name: 'Caves & Deep Dark',
+    nameId: 'Gua & Deep Dark',
     accent: '#38bdf8',
     danger: 'Extreme',
-    desc: 'Lush Caves, Trial Chambers, Ancient Cities — Axolotls, Breeze, & the 500-HP Warden',
+    desc: 'Lush Caves, Dripstone & Deep Dark — Axolotls, Glow Squids, Cave Spiders & the 500-HP Warden',
   },
   nether: {
     name: 'The Nether',

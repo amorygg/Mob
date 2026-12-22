@@ -331,27 +331,37 @@ export function getVoxelTextures(): VoxelTextureSet {
     fillNoise(ctx, rand, ['#1e3d1e', '#264a26', '#183018', '#2e572e']);
   });
 
-  // Moody Dungeons tattered teal-slate tunic with bronze belt buckle
+  // Iconic classic Minecraft Zombie cyan-teal tunic with V-neck collar & subtle weathered texture
   const zombieShirt = makePixelTexture(16, 204, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#205e66', '#1b5159', '#276d75', '#17454d']);
-    fillNoise(ctx, rand, ['#3d7039', '#2e592b'], 2, 9, 4, 3);
-    fillNoise(ctx, rand, ['#112f36', '#0e282e'], 10, 3, 4, 4);
-    ctx.fillStyle = '#2e211b';
-    ctx.fillRect(0, 13, 16, 3);
-    ctx.fillStyle = '#d9a441';
-    ctx.fillRect(6, 13, 4, 2);
+    fillNoise(ctx, rand, ['#009e9e', '#008c8c', '#12b0b0', '#007d7d']);
+    // Classic V-neck collar exposing olive zombie skin at top center
+    ctx.fillStyle = '#467a3f';
+    ctx.fillRect(5, 0, 6, 2);
+    ctx.fillRect(6, 2, 4, 2);
+    ctx.fillStyle = '#366131';
+    ctx.fillRect(6, 0, 4, 1);
+    // Subtle dark shirt folds & hem
+    ctx.fillStyle = '#006666';
+    ctx.fillRect(0, 14, 16, 2);
+    ctx.fillRect(1, 5, 2, 7);
+    ctx.fillRect(13, 5, 2, 7);
   });
 
+  // Classic Minecraft Zombie indigo-blue pants with grey boots
   const zombiePants = makePixelTexture(16, 205, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#2b2c4a', '#242540', '#343659', '#1f2038']);
-    fillNoise(ctx, rand, ['#241e1b', '#2e2622'], 0, 12, 16, 4);
+    fillNoise(ctx, rand, ['#3d3d94', '#333380', '#4848a8', '#2c2c70']);
+    // Subtle knee crease & classic dark-grey boots at bottom
+    ctx.fillStyle = '#23235c';
+    ctx.fillRect(0, 0, 16, 1);
+    fillNoise(ctx, rand, ['#4d4d52', '#5c5c63', '#3e3e42'], 0, 12, 16, 4);
   });
 
   const zombieArm = makePixelTexture(16, 206, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#40753c', '#478042', '#376634']);
-    fillNoise(ctx, rand, ['#205e66', '#1b5159', '#276d75'], 0, 0, 16, 8);
-    ctx.fillStyle = '#123338';
-    ctx.fillRect(0, 8, 16, 1);
+    fillNoise(ctx, rand, ['#457a3f', '#4d8746', '#3b6b36']);
+    // Classic short cyan sleeve matching shirt
+    fillNoise(ctx, rand, ['#009e9e', '#008c8c', '#12b0b0'], 0, 0, 16, 7);
+    ctx.fillStyle = '#006666';
+    ctx.fillRect(0, 7, 16, 1);
   });
 
   const zombieForearm = makePixelTexture(16, 207, (ctx, rand) => {
@@ -542,27 +552,26 @@ export function getVoxelTextures(): VoxelTextureSet {
     ctx.fillRect(12, 11, 2, 2);
   });
 
-  // Original Dungeons-styled Skeleton Skull & Ribcage textures
+  // Iconic original-style Minecraft Skeleton Skull & Ribcage textures
   const skeletonFace = makePixelTexture(16, 401, (ctx, rand) => {
-    fillNoise(ctx, rand, ['#cfd7e0', '#dce3eb', '#bfc8d1', '#e4eaf0']);
-    // Subtle bone forehead crack (original character detail!)
-    ctx.fillStyle = '#5c6670';
-    ctx.fillRect(10, 2, 1, 3);
-    ctx.fillRect(11, 4, 2, 1);
-    // Deep hollow eye sockets
-    ctx.fillStyle = '#11141c';
-    ctx.fillRect(2, 6, 4, 3);
-    ctx.fillRect(10, 6, 4, 3);
-    // Hollow nasal cavity
-    ctx.fillStyle = '#252a36';
+    fillNoise(ctx, rand, ['#cfcfcf', '#dcdcdc', '#c4c4c4', '#e3e3e3']);
+    // Subtle shaded lower jaw edge
+    ctx.fillStyle = '#a8a8a8';
+    ctx.fillRect(0, 14, 16, 2);
+    // Classic wide rectangular dark eye sockets (4x2)
+    ctx.fillStyle = '#1a1a1f';
+    ctx.fillRect(2, 7, 4, 2);
+    ctx.fillRect(10, 7, 4, 2);
+    // Centered dark-grey nasal triangle/cavity
+    ctx.fillStyle = '#5e5e66';
+    ctx.fillRect(6, 9, 4, 2);
+    ctx.fillStyle = '#2e2e36';
     ctx.fillRect(7, 9, 2, 2);
-    // Dark bony grin with teeth bars
-    ctx.fillStyle = '#181c26';
-    ctx.fillRect(3, 12, 10, 2);
-    ctx.fillStyle = '#dce3eb';
-    ctx.fillRect(5, 12, 1, 2);
-    ctx.fillRect(8, 12, 1, 2);
-    ctx.fillRect(11, 12, 1, 2);
+    // Iconic horizontal dark Skeleton mouth bar!
+    ctx.fillStyle = '#222229';
+    ctx.fillRect(2, 12, 12, 2);
+    ctx.fillStyle = '#474752';
+    ctx.fillRect(2, 11, 12, 1);
   });
 
   const skeletonSkullSide = makePixelTexture(16, 402, (ctx, rand) => {
