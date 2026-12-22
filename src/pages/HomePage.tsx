@@ -18,7 +18,6 @@ import {
   DoorOpen,
   Shield,
   Sparkles,
-  AlertTriangle,
   Lock,
 } from 'lucide-react';
 import { DungeonsBackdrop3D } from '../components/DungeonsBackdrop3D';
@@ -53,25 +52,25 @@ export function HomePage() {
   const lastPeekEdgeRef = useRef<string>('right');
   const jumpscareActiveRef = useRef(false);
   const jumpscareStartTimeRef = useRef(0);
+  const redFlashTimeoutRef = useRef<number | null>(null);
   const attackedTimeoutRef = useRef<number | null>(null);
 
-  const [scrollPct, setScrollPct] = useState(0);
   const [attacked, setAttacked] = useState(false);
   const [scareShock, setScareShock] = useState(false);
+  const [briefRedFlash, setBriefRedFlash] = useState(false);
 
   useEffect(() => {
     const onScroll = () => {
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const p = Math.min(1, Math.max(0, window.scrollY / maxScroll));
       scrollProgressRef.current = p;
-      setScrollPct(p);
 
-      // Subtle rustle when Zombie relocates to a new stalking edge
+      // Subtle rustle when Zombie briefly stalks a new edge
       let edge: 'right' | 'top' | 'left' | 'none' | 'scare' = 'none';
-      if (p < 0.19) edge = 'right';
-      else if (p >= 0.23 && p <= 0.45) edge = 'top';
-      else if (p >= 0.50 && p <= 0.71) edge = 'left';
-      else if (p >= 0.87) edge = 'scare';
+      if (p >= 0.02 && p <= 0.16) edge = 'right';
+      else if (p >= 0.28 && p <= 0.41) edge = 'top';
+      else if (p >= 0.55 && p <= 0.69) edge = 'left';
+      else if (p >= 0.88) edge = 'scare';
 
       if (edge !== lastPeekEdgeRef.current) {
         if (edge === 'top' || edge === 'left') {
@@ -80,22 +79,30 @@ export function HomePage() {
         lastPeekEdgeRef.current = edge;
       }
 
-      // Trigger FULL 1.35s DRAMATIC JUMPSCARE FIRST -> THEN reveal the red "ATTACKED" screen!
-      if (p >= 0.88 && !jumpscareActiveRef.current) {
+      // TIMELINE:
+      // 0.00s -> 2.30s : Pure unobstructed 3D Zombie jumpscare (NO red overlay, NO black screen!)
+      // 2.30s -> 2.46s : Brief 160ms crimson cut flash!
+      // 2.46s+         : "YOU HAVE BEEN ATTACKED BY A ZOMBIE!" screen
+      if (p >= 0.91 && !jumpscareActiveRef.current) {
         jumpscareActiveRef.current = true;
         jumpscareStartTimeRef.current = performance.now();
         soundEngine.playJumpscare();
         setScareShock(true);
+        setBriefRedFlash(false);
 
+        if (redFlashTimeoutRef.current) window.clearTimeout(redFlashTimeoutRef.current);
         if (attackedTimeoutRef.current) window.clearTimeout(attackedTimeoutRef.current);
-        // Second terrifying roar mid-jumpscare!
-        window.setTimeout(() => {
-          if (jumpscareActiveRef.current) soundEngine.playZombieGroan(0.62);
-        }, 420);
 
-        // Hold pure fullscreen Zombie jumpscare for 1.35s BEFORE showing red attacked panel!
+        // Brief 160ms red flash right before transitioning to Attacked screen
+        redFlashTimeoutRef.current = window.setTimeout(() => {
+          if (jumpscareActiveRef.current) {
+            setBriefRedFlash(true);
+          }
+        }, 2300);
+
         attackedTimeoutRef.current = window.setTimeout(() => {
           setScareShock(false);
+          setBriefRedFlash(false);
           if (jumpscareActiveRef.current) {
             setAttacked(true);
             unlockAchievement(
@@ -106,11 +113,13 @@ export function HomePage() {
                 : 'You scrolled all the way to the bottom and survived the Zombie jumpscare!'
             );
           }
-        }, 1350);
+        }, 2460);
       } else if (p < 0.72 && jumpscareActiveRef.current) {
         jumpscareActiveRef.current = false;
+        if (redFlashTimeoutRef.current) window.clearTimeout(redFlashTimeoutRef.current);
         if (attackedTimeoutRef.current) window.clearTimeout(attackedTimeoutRef.current);
         setScareShock(false);
+        setBriefRedFlash(false);
         setAttacked(false);
       }
     };
@@ -119,6 +128,7 @@ export function HomePage() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
+      if (redFlashTimeoutRef.current) window.clearTimeout(redFlashTimeoutRef.current);
       if (attackedTimeoutRef.current) window.clearTimeout(attackedTimeoutRef.current);
     };
   }, [lang, unlockAchievement]);
@@ -143,11 +153,7 @@ export function HomePage() {
   const factPercent = Math.round((unlockedFacts.length / zombieData.funFacts.length) * 100);
 
   return (
-    <div
-      className={`relative min-h-screen text-[#edf2f8] ${
-        scareShock ? 'animate-jumpscare-shake' : ''
-      }`}
-    >
+    <div className="relative min-h-screen text-[#edf2f8]">
       {/* LAYER 0: Fixed 3D Minecraft Dungeons Moody Fantasy Ruins & Embers */}
       <DungeonsBackdrop3D scrollProgressRef={scrollProgressRef} isDay={heroTimeOfDay === 'day'} />
 
@@ -160,23 +166,23 @@ export function HomePage() {
         jumpscareStartTimeRef={jumpscareStartTimeRef}
       />
 
-      {/* Dramatic strobe impact shock flash during the 1.35s pure jumpscare beat! */}
-      {scareShock && (
-        <div className="fixed inset-0 z-[35] pointer-events-none animate-shock-flash" />
+      {/* Subtle brief initial shock pop (0.28s) so the screaming 3D Zombie stays 100% clear for 2.2s! */}
+      {scareShock && !briefRedFlash && (
+        <div className="fixed inset-0 z-[34] pointer-events-none animate-subtle-shock" />
       )}
 
-      {/* Subtle darkness / dread vignette overlay */}
+      {/* Brief 180ms red impact cut ONLY right before transitioning to "YOU HAVE BEEN ATTACKED!" */}
+      {briefRedFlash && (
+        <div className="fixed inset-0 z-[36] pointer-events-none bg-[#8a060c] animate-brief-red" />
+      )}
+
+      {/* Clean dark dungeon vignette (NO heavy red overlay during the 2.2s Zombie jumpscare!) */}
       <div
-        className="fixed inset-0 z-20 pointer-events-none transition-opacity duration-300"
+        className="fixed inset-0 z-20 pointer-events-none transition-opacity duration-200"
         style={{
           background: scareShock
-            ? 'radial-gradient(circle, rgba(0, 0, 0, 0.08) 18%, rgba(145, 5, 5, 0.88) 100%)'
-            : scrollPct > 0.78
-              ? `radial-gradient(circle, rgba(8, 6, 14, 0.22) 25%, rgba(65, 5, 10, ${Math.min(
-                  0.82,
-                  (scrollPct - 0.78) * 4.5
-                )}) 100%)`
-              : 'radial-gradient(circle, transparent 52%, rgba(5, 6, 14, 0.72) 100%)',
+            ? 'radial-gradient(circle, transparent 42%, rgba(4, 6, 12, 0.88) 100%)'
+            : 'radial-gradient(circle, transparent 52%, rgba(5, 6, 14, 0.72) 100%)',
         }}
       />
 
@@ -186,12 +192,12 @@ export function HomePage() {
           <Link to="/" onClick={respawnTop} className="flex items-center gap-2.5 group">
             <img
               src="/favicon.svg"
-              alt="mob.my.id"
+              alt="Mob"
               className="w-8 h-8 border-2 border-[#e8a848]/70 shadow-lg group-hover:scale-110 transition-transform"
             />
             <div className="leading-none">
               <span className="font-pixel-title text-sm sm:text-base text-[#9dff4d] pixel-shadow-sm block">
-                mob.my.id
+                Mob
               </span>
               <span className="font-pixel-ui text-[10px] text-[#e8a848] tracking-widest">
                 DUNGEONS · ZOMBIE EDITION
@@ -253,7 +259,11 @@ export function HomePage() {
       {/* ===================================================================== */}
       {/* EDITORIAL LANDING CONTENT (Pure "What is a Mob?" Codex while Zombie silently stalks!) */}
       {/* ===================================================================== */}
-      <main className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6">
+      <main
+        className={`relative z-10 max-w-4xl mx-auto px-4 sm:px-6 ${
+          scareShock ? 'animate-jumpscare-shake' : ''
+        }`}
+      >
         {/* SECTION 1: HERO — WHAT IS A MOB? (Zombie peeks from RIGHT edge!) */}
         <section className="min-h-screen flex flex-col justify-center pt-24 pb-16">
           <div className="dungeons-card p-6 sm:p-10 space-y-6 max-w-2xl">
@@ -286,8 +296,8 @@ export function HomePage() {
 
             <p className="text-sm sm:text-base text-[#98a8c7]">
               {lang === 'id'
-                ? 'Di mob.my.id, kamu bisa membaca cara kerja mereka, lalu masuk langsung ke sudut pandang mata mereka dalam mode 3D POV atau menghadapi mereka di arena.'
-                : 'On mob.my.id, explore how blocky creatures think and survive — then step behind their eyes in 3D POV or meet them head-on in a voxel arena.'}
+                ? 'Di Mob, kamu bisa membaca cara kerja mereka, lalu masuk langsung ke sudut pandang mata mereka dalam mode 3D POV atau menghadapi mereka di arena.'
+                : 'On Mob, explore how blocky creatures think and survive — then step behind their eyes in 3D POV or meet them head-on in a voxel arena.'}
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -473,8 +483,17 @@ export function HomePage() {
           </div>
         </section>
 
-        {/* SECTION 4: PLAY BOTH SIDES + OMINOUS WARNING BEFORE BOTTOM JUMPSCARE */}
-        <section className="min-h-[85vh] flex flex-col justify-center py-20 space-y-8">
+        {/* SECTION 4: PLAY BOTH SIDES — NO WARNING! (Ends like a normal codex page right before the surprise jumpscare!) */}
+        <section className="min-h-[80vh] flex flex-col justify-center py-20 space-y-6">
+          <div className="space-y-2 max-w-2xl">
+            <span className="font-pixel-ui text-xs text-[#e8a848] tracking-widest">
+              CHAPTER 03 · CHOOSE YOUR PERSPECTIVE
+            </span>
+            <h2 className="font-pixel-title text-xl sm:text-2xl text-white pixel-shadow-sm">
+              {lang === 'id' ? 'DUA CARA BERMAIN DI MOB' : 'TWO WAYS TO EXPERIENCE A MOB'}
+            </h2>
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Link
               to="/mob/zombie/pov"
@@ -499,25 +518,29 @@ export function HomePage() {
             </Link>
           </div>
 
-          {/* Suspense Threshold Banner */}
-          <div className="dungeons-card border-[#ff5959]/45 p-6 text-center space-y-3">
-            <div className="inline-flex items-center gap-2 text-[#ff7b7b] font-pixel-ui text-xs">
-              <AlertTriangle className="w-4 h-4 animate-pulse" />
-              {lang === 'id' ? 'ZONA GELAP · LEVEL CAHAYA 0' : 'DARK ZONE · LIGHT LEVEL 0'}
+          <div className="dungeons-card p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="font-pixel-ui text-xs text-[#d8b4fe]">
+                {lang === 'id' ? 'UJI PENGETAHUAN MOB KAMU' : 'TEST YOUR MOB KNOWLEDGE'}
+              </div>
+              <p className="text-sm text-[#b9c7de]">
+                {lang === 'id'
+                  ? 'Coba Daily Mobdle siluet buram dan 5 pertanyaan kuis fakta Zombi.'
+                  : 'Try the blurred-silhouette Daily Mobdle and the 5-question Zombie challenge.'}
+              </p>
             </div>
-            <p className="text-base sm:text-lg text-[#e8d2d2]">
-              {lang === 'id'
-                ? 'Obor di koridor ini baru saja padam. Di level cahaya 0, mob musuh muncul tepat di depanmu…'
-                : 'The torches ahead just went out. At Light Level 0, hostile mobs spawn right in the dark…'}
-            </p>
-            <div className="text-xs font-pixel-ui text-[#ff9494] animate-bounce pt-1">
-              ↓ Enter the dark ↓
-            </div>
+            <Link to="/quiz" className="mc-btn mc-btn-stone px-4 py-2.5 text-xs shrink-0">
+              <Brain className="w-4 h-4" /> {t.nav.quiz}
+            </Link>
           </div>
         </section>
 
-        {/* SECTION 5: BOTTOM JUMPSCARE RUNWAY (120vh so user hits 100% smoothly) */}
-        <section className="h-[115vh] flex items-end justify-center pb-12 pointer-events-none" />
+        {/* SECTION 5: Compact footer area (no long empty dark void before the Zombie strikes!) */}
+        <section className="h-[34vh] flex flex-col items-center justify-end pb-10 text-center opacity-70 pointer-events-none">
+          <p className="font-pixel-ui text-[10px] text-[#8391ad] tracking-widest">
+            {t.footer.disclaimer}
+          </p>
+        </section>
       </main>
 
       {/* ===================================================================== */}
@@ -605,7 +628,7 @@ export function HomePage() {
             <Link to="/about" className="underline hover:text-white">
               {t.nav.about}
             </Link>{' '}
-            · mob.my.id · Original Dungeons-inspired voxel art &amp; procedural audio
+            · Mob · Original Dungeons-inspired voxel art &amp; procedural audio
           </p>
         </footer>
       </div>

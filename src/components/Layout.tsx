@@ -59,12 +59,12 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
           >
             <img
               src="/favicon.svg"
-              alt="mob.my.id zombie icon"
+              alt="Mob zombie icon"
               className="w-8 h-8 border-2 border-[#080c08] shadow-md group-hover:scale-110 transition-transform"
             />
             <div className="leading-none">
               <span className="font-pixel-title text-sm sm:text-base text-[#9bff66] pixel-shadow-sm block">
-                mob.my.id
+                Mob
               </span>
               <span className="font-pixel-ui text-[10px] text-[#7ea674] tracking-wider">
                 ZOMBIE EDITION

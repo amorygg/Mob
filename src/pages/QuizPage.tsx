@@ -76,7 +76,7 @@ export function QuizPage() {
 
   const score = results.filter(Boolean).length;
   const emojiBar = results.map((ok) => (ok ? '🟩' : '⬛')).join('');
-  const shareText = `mob.my.id — Zombie Quiz ${score}/${zombieData.quiz.length}\n${emojiBar}\nPlay as the Zombie: https://mob.my.id`;
+  const shareText = `Mob — Zombie Quiz ${score}/${zombieData.quiz.length}\n${emojiBar}\nPlay as the Zombie: https://mob.my.id`;
 
   const copyShare = async () => {
     try {

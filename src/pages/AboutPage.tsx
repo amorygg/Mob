@@ -8,10 +8,10 @@ export function AboutPage() {
       <div className="max-w-3xl mx-auto space-y-5">
         <div className="mc-panel p-6 space-y-3">
           <h1 className="font-pixel-title text-xl sm:text-2xl text-[#a8ff60] pixel-shadow-sm">
-            ABOUT MOB.MY.ID
+            ABOUT MOB
           </h1>
           <p className="text-xl text-[#d4e8cf]">
-            <b>mob.my.id</b> is an interactive browser game &amp; mob encyclopedia where you don&apos;t
+            <b>Mob</b> is an interactive browser game &amp; mob encyclopedia where you don&apos;t
             just read about blocky mobs — you step into their eyes in first-person POV or meet them
             face-to-face in a 3D voxel arena.
           </p>

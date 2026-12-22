@@ -38,12 +38,12 @@
     "peekReveal": "Spoil Fact"
   },
   "roadmap": {
-    "title": "NEXT MOBS COMING TO MOB.MY.ID",
+    "title": "NEXT MOBS COMING TO MOB",
     "playable": "PLAYABLE NOW",
     "soon": "COMING SOON"
   },
   "footer": {
     "disclaimer": "NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.",
-    "tagline": "Original procedural pixel art, 3D voxel geometry & Web Audio SFX built for mob.my.id."
+    "tagline": "Original procedural pixel art, 3D voxel geometry & Web Audio SFX built for Mob."
   }
 }

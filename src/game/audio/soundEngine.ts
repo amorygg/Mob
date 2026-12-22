@@ -260,47 +260,67 @@ class SoundEngine {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    // 1. Sub-bass impact slam
+    // 1. Massive initial sub-bass shock slam
     const sub = ctx.createOscillator();
     const subGain = ctx.createGain();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(130, now);
-    sub.frequency.exponentialRampToValueAtTime(28, now + 0.45);
-    subGain.gain.setValueAtTime(0.32, now);
-    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    sub.frequency.setValueAtTime(160, now);
+    sub.frequency.exponentialRampToValueAtTime(24, now + 0.85);
+    subGain.gain.setValueAtTime(0.38, now);
+    subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
     sub.connect(subGain).connect(ctx.destination);
     sub.start(now);
-    sub.stop(now + 0.5);
+    sub.stop(now + 0.95);
 
-    // 2. Dissonant screeching zombie roar chord
-    [118, 167, 248].forEach((freq) => {
+    // 2. Sustained dissonant horror screech / undead roar (1.9s)
+    [112, 159, 238, 355].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const filter = ctx.createBiquadFilter();
       const g = ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq * 1.4, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.62);
+      osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
+      osc.frequency.setValueAtTime(freq * 1.55, now);
+      osc.frequency.linearRampToValueAtTime(freq * 1.12, now + 0.7);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.52, now + 1.85);
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(780, now);
-      filter.Q.value = 2.4;
-      g.gain.setValueAtTime(0.14, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+      filter.frequency.setValueAtTime(980, now);
+      filter.frequency.linearRampToValueAtTime(420, now + 1.85);
+      filter.Q.value = 2.6;
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.linearRampToValueAtTime(0.14, now + 0.95);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.9);
       osc.connect(filter).connect(g).connect(ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.66);
+      osc.stop(now + 1.95);
     });
 
-    // 3. Burst hiss noise
-    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.42), ctx.sampleRate);
+    // 3. Second shocking bite/lunge slam at +0.92s!
+    const t2 = now + 0.92;
+    const slam2 = ctx.createOscillator();
+    const slam2Gain = ctx.createGain();
+    slam2.type = 'sawtooth';
+    slam2.frequency.setValueAtTime(190, t2);
+    slam2.frequency.exponentialRampToValueAtTime(34, t2 + 0.55);
+    slam2Gain.gain.setValueAtTime(0.28, t2);
+    slam2Gain.gain.exponentialRampToValueAtTime(0.001, t2 + 0.6);
+    slam2.connect(slam2Gain).connect(ctx.destination);
+    slam2.start(t2);
+    slam2.stop(t2 + 0.62);
+
+    // 4. Harsh distorted hiss/static shock burst (1.4s)
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.45), ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < data.length; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (data.length * 0.35));
+      const env = i < data.length * 0.65 ? 1.0 - (i / data.length) * 0.45 : Math.exp(-(i - data.length * 0.65) / (data.length * 0.14));
+      data[i] = (Math.random() * 2 - 1) * env;
     }
     const noise = ctx.createBufferSource();
     noise.buffer = buf;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'bandpass';
+    hp.frequency.value = 1400;
     const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(0.2, now);
-    noise.connect(nGain).connect(ctx.destination);
+    nGain.gain.setValueAtTime(0.22, now);
+    noise.connect(hp).connect(nGain).connect(ctx.destination);
     noise.start(now);
   }
 }
