@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import { getVoxelTextures } from '../textures/voxelTextures';
+import { createIronHelmetMesh } from '../engine/arenaEffects';
+
+export type ZombieVariant = 'normal' | 'baby' | 'helmet';
 
 export interface ZombieRig {
   root: THREE.Group;
   spine: THREE.Group;
   head: THREE.Group;
+  helmetMesh: THREE.Group | null;
   jaw: THREE.Group;
   leftPupil: THREE.Mesh;
   rightPupil: THREE.Mesh;
@@ -12,7 +16,6 @@ export interface ZombieRig {
   rightEyelid: THREE.Mesh;
   leftBrow: THREE.Mesh;
   rightBrow: THREE.Mesh;
-  eyeGlowLight: THREE.PointLight;
   body: THREE.Mesh;
   leftArm: THREE.Group;
   leftForearm: THREE.Group;
@@ -46,19 +49,16 @@ export interface ZombieRig {
  * - Expressive 3D face: blinking eyelids, movable eyebrows, glowing cursor-tracking
  *   neon-lime pupils with bloom glow, and a hinged lower jaw for jumpscares!
  */
-export function createZombieRig(scale = 1): ZombieRig {
+export function createZombieRig(scale = 1, variant: ZombieVariant = 'normal'): ZombieRig {
   const tex = getVoxelTextures();
   const root = new THREE.Group();
-  root.scale.setScalar(scale);
+  const finalScale = variant === 'baby' ? scale * 0.56 : scale;
+  root.scale.setScalar(finalScale);
 
-  const materials: THREE.MeshStandardMaterial[] = [];
+  const materials: THREE.MeshLambertMaterial[] = [];
 
-  const makeMat = (map: THREE.CanvasTexture, roughness = 0.82) => {
-    const m = new THREE.MeshStandardMaterial({
-      map,
-      roughness,
-      metalness: 0.06,
-    });
+  const makeMat = (map: THREE.CanvasTexture) => {
+    const m = new THREE.MeshLambertMaterial({ map });
     materials.push(m);
     return m;
   };
@@ -69,21 +69,30 @@ export function createZombieRig(scale = 1): ZombieRig {
   root.add(spine);
 
   // Body (0.50 x 0.72 x 0.28) relative to spine
-  const shirtMat = makeMat(tex.zombieShirt, 0.88);
+  const shirtMat = makeMat(tex.zombieShirt);
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.28), shirtMat);
   body.position.set(0, 0.36, 0);
-  body.castShadow = true;
-  body.receiveShadow = true;
   spine.add(body);
 
   // Head pivoted at neck (y = 0.72 above spine = 1.46 world)
+  // Baby Zombies have the iconic oversized head!
   const head = new THREE.Group();
   head.position.set(0, 0.72, 0);
+  if (variant === 'baby') {
+    head.scale.setScalar(1.38);
+  }
   spine.add(head);
 
-  const headSideMat = makeMat(tex.zombieHeadSide, 0.78);
-  const headTopMat = makeMat(tex.zombieHeadTop, 0.85);
-  const headFaceMat = makeMat(tex.zombieFaceBase, 0.78);
+  let helmetMesh: THREE.Group | null = null;
+  if (variant === 'helmet') {
+    helmetMesh = createIronHelmetMesh(1.04);
+    helmetMesh.position.set(0, 0.34, 0);
+    head.add(helmetMesh);
+  }
+
+  const headSideMat = makeMat(tex.zombieHeadSide);
+  const headTopMat = makeMat(tex.zombieHeadTop);
+  const headFaceMat = makeMat(tex.zombieFaceBase);
   const headMats = [
     headSideMat,
     headSideMat,
@@ -131,13 +140,8 @@ export function createZombieRig(scale = 1): ZombieRig {
   rightPupil.add(rightHalo);
   head.add(leftPupil, rightPupil);
 
-  // Subtle green point light emanating from the Zombie's eyes in dark shadows!
-  const eyeGlowLight = new THREE.PointLight(0x88ff44, 0.7, 2.8);
-  eyeGlowLight.position.set(0, 0.27, 0.42);
-  head.add(eyeGlowLight);
-
-  // 3D Blinking Eyelids (scale Y from 0 -> 1 to blink!)
-  const lidMat = new THREE.MeshStandardMaterial({ color: 0x356131, roughness: 0.85 });
+  // 3D Blinking Eyelids (fast Lambert)
+  const lidMat = new THREE.MeshLambertMaterial({ color: 0x356131 });
   const lidGeo = new THREE.BoxGeometry(0.135, 0.105, 0.025);
   const leftEyelid = new THREE.Mesh(lidGeo, lidMat);
   leftEyelid.position.set(-0.128, 0.32, 0.266);
@@ -148,7 +152,7 @@ export function createZombieRig(scale = 1): ZombieRig {
   head.add(leftEyelid, rightEyelid);
 
   // 3D Expressive Eyebrows
-  const browMat = new THREE.MeshStandardMaterial({ color: 0x1c381c, roughness: 0.9 });
+  const browMat = new THREE.MeshLambertMaterial({ color: 0x1c381c });
   const browGeo = new THREE.BoxGeometry(0.15, 0.045, 0.04);
   const leftBrow = new THREE.Mesh(browGeo, browMat);
   leftBrow.position.set(-0.13, 0.355, 0.272);
@@ -156,15 +160,14 @@ export function createZombieRig(scale = 1): ZombieRig {
   rightBrow.position.set(0.13, 0.355, 0.272);
   head.add(leftBrow, rightBrow);
 
-  // 3D Hinged Lower Jaw (snaps open screaming during jumpscare!)
+  // 3D Hinged Lower Jaw
   const jaw = new THREE.Group();
   jaw.position.set(0, 0.08, 0.16);
-  const jawSkinMat = new THREE.MeshStandardMaterial({ color: 0x3a6b36, roughness: 0.82 });
+  const jawSkinMat = new THREE.MeshLambertMaterial({ color: 0x3a6b36 });
   const jawMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.14), jawSkinMat);
   jawMesh.position.set(0, -0.02, 0.05);
   jaw.add(jawMesh);
-  // Lower jagged teeth on jaw
-  const toothMat = new THREE.MeshStandardMaterial({ color: 0xdfedd0, roughness: 0.5 });
+  const toothMat = new THREE.MeshLambertMaterial({ color: 0xdfedd0 });
   const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.03), toothMat);
   t1.position.set(-0.07, 0.04, 0.1);
   const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.03), toothMat);
@@ -173,8 +176,8 @@ export function createZombieRig(scale = 1): ZombieRig {
   head.add(jaw);
 
   // Multi-Jointed Arms (Shoulder -> Upper Arm -> Elbow -> Forearm)
-  const upperArmMat = makeMat(tex.zombieArm, 0.85);
-  const forearmMat = makeMat(tex.zombieForearm, 0.8);
+  const upperArmMat = makeMat(tex.zombieArm);
+  const forearmMat = makeMat(tex.zombieForearm);
 
   const makeJointedArm = (xPos: number) => {
     const shoulder = new THREE.Group();
@@ -204,7 +207,7 @@ export function createZombieRig(scale = 1): ZombieRig {
   spine.add(leftArmRig.shoulder, rightArmRig.shoulder);
 
   // Multi-Jointed Legs (Hip -> Thigh -> Knee -> Shin)
-  const pantsMat = makeMat(tex.zombiePants, 0.88);
+  const pantsMat = makeMat(tex.zombiePants);
   const makeJointedLeg = (xPos: number) => {
     const hip = new THREE.Group();
     hip.position.set(xPos, 0.74, 0);
@@ -295,6 +298,7 @@ export function createZombieRig(scale = 1): ZombieRig {
     root,
     spine,
     head,
+    helmetMesh,
     jaw,
     leftPupil,
     rightPupil,
@@ -302,7 +306,6 @@ export function createZombieRig(scale = 1): ZombieRig {
     rightEyelid,
     leftBrow,
     rightBrow,
-    eyeGlowLight,
     body,
     leftArm: leftArmRig.shoulder,
     leftForearm: leftArmRig.elbow,
@@ -358,8 +361,7 @@ export function createZombieRig(scale = 1): ZombieRig {
       leftBrow.position.y = THREE.MathUtils.lerp(0.355 + idleBrow, 0.335, angry);
       rightBrow.position.y = THREE.MathUtils.lerp(0.355 - idleBrow * 0.6, 0.335, angry);
 
-      // Eye bloom intensifies when angry/jumpscaring!
-      eyeGlowLight.intensity = THREE.MathUtils.lerp(0.65, 2.6, angry);
+      // Eye bloom halo intensifies when angry/jumpscaring (zero dynamic PointLight cost!)
       const haloScale = THREE.MathUtils.lerp(0.22, 0.42, angry);
       leftHalo.scale.set(haloScale, haloScale, 1);
       rightHalo.scale.set(haloScale, haloScale, 1);

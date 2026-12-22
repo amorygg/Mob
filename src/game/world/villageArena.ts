@@ -13,24 +13,31 @@ export interface DoorState {
   mesh: THREE.Mesh;
 }
 
+export interface TorchMount {
+  pos: THREE.Vector3;
+  rotX: number;
+  rotZ: number;
+}
+
 export interface VillageArena {
   grid: VoxelGrid;
   size: number;
   doors: DoorState[];
-  torchPositions: THREE.Vector3[];
+  torchMounts: TorchMount[];
   villagerSpawn: THREE.Vector3;
   zombieStart: THREE.Vector3;
   playerStart: THREE.Vector3;
   isShadedAt: (x: number, y: number, z: number) => boolean;
   isWalkableCollision: (x: number, y: number, z: number, radius?: number) => boolean;
+  getFloorHeight: (x: number, currentY: number, z: number, radius?: number) => number;
 }
 
 /**
  * Shared 32x32 voxel village arena:
  * - Shade trees & cobblestone overhang tunnel for "Sun is Lava" stealth
- * - Water well (safe from sunlight!)
+ * - Walk-in / jump-out Water Well with real floor-height collision (never gets stuck!)
  * - Oak & Cobblestone Village Cottage with breakable Wooden Door + unbreakable Iron side door
- * - Perimeter cobble fence wall
+ * - Properly wall-mounted angled torches (zero floating torches!)
  */
 export function createVillageArena(): VillageArena {
   const size = 32;
@@ -38,7 +45,7 @@ export function createVillageArena(): VillageArena {
   const grid = createVoxelGrid(size, height, size);
   const tex = getVoxelTextures();
 
-  // Base terrain: dirt at y=0, grass at y=1
+  // Base terrain: dirt at y=0, grass at y=1 (top surface at y=2.0)
   for (let z = 0; z < size; z++) {
     for (let x = 0; x < size; x++) {
       grid.set(x, 0, z, 'dirt');
@@ -46,7 +53,7 @@ export function createVillageArena(): VillageArena {
     }
   }
 
-  // Dirt/cobble village path leading from south-west shade grove to the cottage
+  // Cobble village paths
   for (let z = 5; z <= 23; z++) {
     grid.set(15, 1, z, 'cobble');
     grid.set(16, 1, z, 'cobble');
@@ -68,7 +75,7 @@ export function createVillageArena(): VillageArena {
     grid.set(size - 1, 3, i, 'cobble');
   }
 
-  // Helper to plant a shade tree (wide 5x5 leaf canopy for real shadow patches!)
+  // Shade tree helper (wide 5x5 leaf canopy)
   const plantTree = (tx: number, tz: number, trunkH = 4) => {
     for (let y = 2; y < 2 + trunkH; y++) {
       grid.set(tx, y, tz, 'oakLog');
@@ -90,7 +97,6 @@ export function createVillageArena(): VillageArena {
     }
   };
 
-  // Stepping-stone shade trees across the arena
   plantTree(7, 25, 4);
   plantTree(12, 22, 4);
   plantTree(9, 14, 4);
@@ -99,7 +105,7 @@ export function createVillageArena(): VillageArena {
   plantTree(6, 7, 4);
   plantTree(25, 7, 4);
 
-  // Cobblestone Shade Arch / Tunnel along the center-west path (x=13..18, z=18..20)
+  // Cobblestone Shade Archway (x=13..18, z=18..20)
   for (let z = 18; z <= 20; z++) {
     grid.set(13, 2, z, 'cobble');
     grid.set(13, 3, z, 'cobble');
@@ -112,24 +118,29 @@ export function createVillageArena(): VillageArena {
     }
   }
 
-  // Village Water Well (x=21..24, z=17..20) — standing in water extinguishes fire!
+  // Village Water Well (x=21..24, z=17..20)
+  // Leave a clean walk-in entrance on the west edge (x=21, z=18..19) so players & zombies walk in/out freely without ever getting stuck!
   for (let z = 17; z <= 20; z++) {
     for (let x = 21; x <= 24; x++) {
+      const isCorner = (x === 21 || x === 24) && (z === 17 || z === 20);
       const isEdge = x === 21 || x === 24 || z === 17 || z === 20;
-      if (isEdge) {
+      const isEntrance = x === 21 && (z === 18 || z === 19);
+      if (isEntrance) {
+        // Flush cobble step right into the water!
+        grid.set(x, 1, z, 'cobble');
+      } else if (isEdge) {
         grid.set(x, 2, z, 'cobble');
       } else {
         grid.set(x, 1, z, 'water');
       }
+      if (isCorner) {
+        for (let y = 3; y <= 5; y++) {
+          grid.set(x, y, z, 'oakLog');
+        }
+      }
     }
   }
-  // Well roof posts
-  for (let y = 3; y <= 5; y++) {
-    grid.set(21, y, 17, 'oakLog');
-    grid.set(24, y, 17, 'oakLog');
-    grid.set(21, y, 20, 'oakLog');
-    grid.set(24, y, 20, 'oakLog');
-  }
+  // Well shade roof at y=6
   for (let z = 17; z <= 20; z++) {
     for (let x = 21; x <= 24; x++) {
       grid.set(x, 6, z, 'cobble');
@@ -139,45 +150,38 @@ export function createVillageArena(): VillageArena {
   // Village Cottage at north center (x=12..19, z=4..10)
   for (let z = 4; z <= 10; z++) {
     for (let x = 12; x <= 19; x++) {
-      // Floor
       grid.set(x, 1, z, 'oakPlanks');
       const isWall = x === 12 || x === 19 || z === 4 || z === 10;
       const isCorner = (x === 12 || x === 19) && (z === 4 || z === 10);
       if (isWall) {
         for (let y = 2; y <= 5; y++) {
-          // Front Wooden Doorway at x=15, z=10, y=2..3
           if (x === 15 && z === 10 && (y === 2 || y === 3)) continue;
-          // Side Iron Doorway at x=19, z=7, y=2..3
           if (x === 19 && z === 7 && (y === 2 || y === 3)) continue;
-          // Windows
           if (y === 3 && ((z === 10 && (x === 13 || x === 17)) || (z === 4 && (x === 14 || x === 17)))) {
             continue;
           }
           grid.set(x, y, z, isCorner ? 'oakLog' : y === 2 ? 'cobble' : 'oakPlanks');
         }
       }
-      // Roof at y=6 (and overhang)
       grid.set(x, 6, z, 'cobble');
     }
   }
-  // Cottage roof peak + porch overhang (gives shade right outside the door!)
   for (let z = 5; z <= 9; z++) {
     for (let x = 13; x <= 18; x++) {
       grid.set(x, 7, z, 'oakPlanks');
     }
   }
+  // Porch overhang & pillars at x=13, z=12 and x=18, z=12
   for (let x = 13; x <= 18; x++) {
     grid.set(x, 5, 11, 'oakPlanks');
     grid.set(x, 5, 12, 'oakPlanks');
   }
-  grid.set(13, 2, 12, 'oakLog');
-  grid.set(13, 3, 12, 'oakLog');
-  grid.set(13, 4, 12, 'oakLog');
-  grid.set(18, 2, 12, 'oakLog');
-  grid.set(18, 3, 12, 'oakLog');
-  grid.set(18, 4, 12, 'oakLog');
+  for (let y = 2; y <= 4; y++) {
+    grid.set(13, y, 12, 'oakLog');
+    grid.set(18, y, 12, 'oakLog');
+  }
 
-  // Create interactive Door meshes
+  // Interactive Doors
   const doors: DoorState[] = [];
 
   const woodDoorMesh = new THREE.Mesh(
@@ -212,65 +216,95 @@ export function createVillageArena(): VillageArena {
     mesh: ironDoorMesh,
   });
 
-  // Torch posts
-  const torchPositions = [
-    new THREE.Vector3(14.5, 3.3, 12.5),
-    new THREE.Vector3(17.5, 3.3, 12.5),
-    new THREE.Vector3(15.5, 3.3, 7.5),
-    new THREE.Vector3(13.5, 4.3, 20.5),
-    new THREE.Vector3(18.5, 4.3, 20.5),
+  // Properly wall-mounted torches (flush against solid logs & cobblestone walls — ZERO floating!)
+  const torchMounts: TorchMount[] = [
+    // Front faces of the 2 cottage porch oak pillars (x=13, z=12 and x=18, z=12 -> south face z=13.0)
+    { pos: new THREE.Vector3(13.5, 3.6, 13.1), rotX: 0.34, rotZ: 0 },
+    { pos: new THREE.Vector3(18.5, 3.6, 13.1), rotX: 0.34, rotZ: 0 },
+    // Inside cottage mounted on north interior wall (z=4 -> inner face z=5.0)
+    { pos: new THREE.Vector3(15.5, 3.6, 5.1), rotX: 0.34, rotZ: 0 },
+    // Front faces of the cobblestone archway pillars (x=13 & x=18, z=20 -> south face z=21.0)
+    { pos: new THREE.Vector3(13.5, 3.6, 21.1), rotX: 0.34, rotZ: 0 },
+    { pos: new THREE.Vector3(18.5, 3.6, 21.1), rotX: 0.34, rotZ: 0 },
+    // Mounted on the west pillar of the Water Well (x=21, z=17 -> west face x=21.0)
+    { pos: new THREE.Vector3(20.9, 3.8, 17.5), rotX: 0, rotZ: 0.34 },
   ];
 
-  // Check if entity at (x, y, z) has shade overhead or stands in water
   const isShadedAt = (x: number, y: number, z: number): boolean => {
     const gx = Math.floor(x);
     const gz = Math.floor(z);
     const gy = Math.floor(y);
-    // Water extinguishes & blocks sunlight burn!
     if (grid.get(gx, 1, gz) === 'water' || grid.get(gx, gy, gz) === 'water') {
       return true;
     }
     for (let checkY = Math.max(2, gy + 1); checkY < height; checkY++) {
-      if (grid.isOpaque(gx, checkY, gz)) {
+      if (grid.isOpaque(gx, checkY, gz)) return true;
+    }
+    return false;
+  };
+
+  const isBlockedCell = (bx: number, by: number, bz: number): boolean => {
+    if (grid.isSolid(bx, by, bz)) return true;
+    for (const d of doors) {
+      if (!d.broken && bx === d.x && bz === d.z && (by === d.y || by === d.y + 1)) {
         return true;
       }
     }
     return false;
   };
 
-  // AABB check against solid blocks + intact doors
-  const isWalkableCollision = (x: number, y: number, z: number, radius = 0.32): boolean => {
+  // Horizontal body collision check (only checks blocks strictly intersecting feet+body above floor!)
+  const isWalkableCollision = (x: number, y: number, z: number, radius = 0.3): boolean => {
     const minX = Math.floor(x - radius);
     const maxX = Math.floor(x + radius);
     const minZ = Math.floor(z - radius);
     const maxZ = Math.floor(z + radius);
-    const minY = Math.floor(y + 0.05);
-    const maxY = Math.floor(y + 1.75);
+    const minY = Math.floor(y + 0.12);
+    const maxY = Math.floor(y + 1.72);
 
     for (let by = minY; by <= maxY; by++) {
       for (let bz = minZ; bz <= maxZ; bz++) {
         for (let bx = minX; bx <= maxX; bx++) {
-          if (grid.isSolid(bx, by, bz)) return true;
-          for (const d of doors) {
-            if (!d.broken && bx === d.x && bz === d.z && (by === d.y || by === d.y + 1)) {
-              return true;
-            }
-          }
+          if (isBlockedCell(bx, by, bz)) return true;
         }
       }
     }
     return false;
   };
 
+  // Real voxel ground height under the player's footprint (allows standing cleanly ON y=2 well curbs and jumping off!)
+  const getFloorHeight = (x: number, currentY: number, z: number, radius = 0.28): number => {
+    const minX = Math.floor(x - radius);
+    const maxX = Math.floor(x + radius);
+    const minZ = Math.floor(z - radius);
+    const maxZ = Math.floor(z + radius);
+    let highest = 2.0;
+
+    // Inspect blocks whose top surface (by + 1) is at or below feet + small step tolerance
+    const maxCheckY = Math.min(height - 1, Math.floor(currentY + 0.08));
+    for (let bz = minZ; bz <= maxZ; bz++) {
+      for (let bx = minX; bx <= maxX; bx++) {
+        for (let by = maxCheckY; by >= 1; by--) {
+          if (isBlockedCell(bx, by, bz)) {
+            highest = Math.max(highest, by + 1);
+            break;
+          }
+        }
+      }
+    }
+    return highest;
+  };
+
   return {
     grid,
     size,
     doors,
-    torchPositions,
+    torchMounts,
     villagerSpawn: new THREE.Vector3(15.5, 2.0, 6.8),
     zombieStart: new THREE.Vector3(8.6, 2.0, 24.4),
     playerStart: new THREE.Vector3(15.5, 2.0, 15.5),
     isShadedAt,
     isWalkableCollision,
+    getFloorHeight,
   };
 }

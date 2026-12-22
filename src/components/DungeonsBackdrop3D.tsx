@@ -37,9 +37,9 @@ export function DungeonsBackdrop3D({ scrollProgressRef, isDay }: DungeonsBackdro
     const camera = new THREE.PerspectiveCamera(62, w / h, 0.1, 70);
     camera.position.set(0, 2.2, 8.5);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     renderer.setSize(w, h);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -57,11 +57,11 @@ export function DungeonsBackdrop3D({ scrollProgressRef, isDay }: DungeonsBackdro
     const tex = getVoxelTextures();
     const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 
-    const cobbleMat = new THREE.MeshStandardMaterial({ map: tex.cobble, roughness: 0.86, metalness: 0.08 });
-    const mossyMat = new THREE.MeshStandardMaterial({ map: tex.mossyCobble, roughness: 0.88, metalness: 0.05 });
-    const stoneMat = new THREE.MeshStandardMaterial({ map: tex.stone, roughness: 0.82, metalness: 0.1 });
-    const logMat = new THREE.MeshStandardMaterial({ map: tex.oakLog, roughness: 0.9 });
-    const leafMat = new THREE.MeshStandardMaterial({ map: tex.leaves, roughness: 0.92 });
+    const cobbleMat = new THREE.MeshLambertMaterial({ map: tex.cobble });
+    const mossyMat = new THREE.MeshLambertMaterial({ map: tex.mossyCobble });
+    const stoneMat = new THREE.MeshLambertMaterial({ map: tex.stone });
+    const logMat = new THREE.MeshLambertMaterial({ map: tex.oakLog });
+    const leafMat = new THREE.MeshLambertMaterial({ map: tex.leaves });
 
     // Build long atmospheric Dungeons hall (z from 8 down to -24)
     const hall = new THREE.Group();
@@ -121,11 +121,11 @@ export function DungeonsBackdrop3D({ scrollProgressRef, isDay }: DungeonsBackdro
         halo.scale.set(1.5, 1.5, 1);
         hall.add(halo);
 
-        if (idx < 3) {
-          const pl = new THREE.PointLight(0xff9233, 4.2, 11, 1.6);
+        if (idx === 0) {
+          const pl = new THREE.PointLight(0xff9233, 3.8, 14, 1.4);
           pl.position.set(px - side * 0.85, 2.85, pz + 0.3);
           hall.add(pl);
-          torchLights.push({ light: pl, halo, baseIntensity: 4.2, phase: idx * 2.1 + side });
+          torchLights.push({ light: pl, halo, baseIntensity: 3.8, phase: idx * 2.1 + side });
         }
       }
 
@@ -166,8 +166,8 @@ export function DungeonsBackdrop3D({ scrollProgressRef, isDay }: DungeonsBackdro
       rays.push(ray);
     });
 
-    // Floating Dungeons Amber Embers & Eerie Green Spores (Points particle field)
-    const particleCount = 140;
+    // Floating Dungeons Amber Embers & Eerie Green Spores (60 particles for crisp 60 FPS)
+    const particleCount = 60;
     const pPositions = new Float32Array(particleCount * 3);
     const pColors = new Float32Array(particleCount * 3);
     const pSpeeds = new Float32Array(particleCount);
