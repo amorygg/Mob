@@ -20,6 +20,8 @@ import { getVoxelTextures, getPixelShadedTexture } from '../game/textures/voxelT
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
 import { createVillagerRig } from '../game/models/villagerRig';
+import { createEndermanRig } from '../game/models/endermanRig';
+import { createSkeletonRig } from '../game/models/skeletonRig';
 import { createWikiMobRig } from '../game/models/wikiMobRig';
 import { dampAngle } from '../game/models/smoothMotion';
 import { soundEngine } from '../game/audio/soundEngine';
@@ -184,26 +186,158 @@ export function WikiMobPovPage() {
       camera.add(caveLight);
     }
 
-    // First-person 3D Mob Limb / Wing Viewmodel attached to camera!
+    // Anatomy-accurate First-Person Viewmodel (NO Steve hands on Ender Dragon, Wither, animals, or winged mobs!)
     const vmGroup = new THREE.Group();
     const vmMat = new THREE.MeshLambertMaterial({
-      map: getPixelShadedTexture(entry.model.primary, 'cloth', 877),
+      map: getPixelShadedTexture(entry.model.primary, 'stone', 877),
+    });
+    const vmSecMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(entry.model.secondary, 'stone', 879),
     });
     const vmAccMat = new THREE.MeshLambertMaterial({
       map: getPixelShadedTexture(entry.model.accent, 'stone', 878),
       emissive: entry.model.accent,
-      emissiveIntensity: 0.25,
+      emissiveIntensity: 0.45,
     });
-    const limbL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.14), vmMat);
-    limbL.position.set(-0.42, -0.34, -0.58);
-    limbL.rotation.set(-0.45, 0.15, -0.1);
-    const limbR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 0.14), vmMat);
-    limbR.position.set(0.42, -0.34, -0.58);
-    limbR.rotation.set(-0.45, -0.15, 0.1);
-    const auraTip = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), vmAccMat);
-    auraTip.position.set(0, 0.22, 0);
-    limbR.add(auraTip);
-    vmGroup.add(limbL, limbR);
+
+    let updateViewmodel = (_elapsed: number, _moveAmt: number, _swing: number) => {};
+
+    if (entry.id === 'ender-dragon') {
+      // Authentic Ender Dragon POV: Obsidian Snout + Nostril Ridges low at center + Sweeping Bat Wings on far edges!
+      const snout = new THREE.Group();
+      snout.position.set(0, -0.44, -0.78);
+      const snoutBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.16, 0.56), vmMat);
+      const nosMat = new THREE.MeshLambertMaterial({ color: 0x69637d });
+      const nL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.14), nosMat);
+      nL.position.set(-0.14, 0.09, -0.14);
+      const nR = nL.clone();
+      nR.position.x = 0.14;
+      const breathGlow = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.08, 0.2),
+        new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0 })
+      );
+      breathGlow.position.set(0, -0.02, -0.32);
+      snout.add(snoutBox, nL, nR, breathGlow);
+
+      const wingL = new THREE.Group();
+      wingL.position.set(-0.78, -0.22, -0.58);
+      const wMeshL = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.52), vmSecMat);
+      wMeshL.position.x = -0.24;
+      wingL.add(wMeshL);
+      const wingR = new THREE.Group();
+      wingR.position.set(0.78, -0.22, -0.58);
+      const wMeshR = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.52), vmSecMat);
+      wMeshR.position.x = 0.24;
+      wingR.add(wMeshR);
+
+      vmGroup.add(snout, wingL, wingR);
+      updateViewmodel = (t, _mv, sw) => {
+        const flap = Math.sin(t * 3.8) * 0.34;
+        wingL.rotation.z = flap + 0.18;
+        wingR.rotation.z = -flap - 0.18;
+        snout.position.y = -0.44 + Math.sin(t * 2.2) * 0.015 - sw * 0.04;
+        (breathGlow.material as THREE.MeshBasicMaterial).opacity = sw * 0.85;
+      };
+    } else if (entry.id === 'wither') {
+      // Authentic Wither POV: Two flanking charred Wither Side Skulls hovering at bottom-left & bottom-right!
+      const sL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), vmMat);
+      sL.position.set(-0.66, -0.34, -0.68);
+      sL.rotation.y = 0.3;
+      const sR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.28), vmMat);
+      sR.position.set(0.66, -0.34, -0.68);
+      sR.rotation.y = -0.3;
+      vmGroup.add(sL, sR);
+      updateViewmodel = (t, _mv, sw) => {
+        sL.position.y = -0.34 + Math.sin(t * 3.0) * 0.025 + sw * 0.08;
+        sR.position.y = -0.34 + Math.cos(t * 3.0) * 0.025 + sw * 0.08;
+      };
+    } else if (
+      entry.id === 'phantom' ||
+      entry.id === 'bat' ||
+      entry.id === 'bee' ||
+      entry.id === 'parrot' ||
+      entry.id === 'chicken'
+    ) {
+      // Winged Mob POV: Flapping wings along peripheral edges (+ beak for Chicken/Parrot, NO Steve hands!)
+      const wingL = new THREE.Group();
+      wingL.position.set(-0.68, -0.24, -0.58);
+      const wmL = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.05, 0.42), vmSecMat);
+      wmL.position.x = -0.2;
+      wingL.add(wmL);
+      const wingR = new THREE.Group();
+      wingR.position.set(0.68, -0.24, -0.58);
+      const wmR = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.05, 0.42), vmSecMat);
+      wmR.position.x = 0.2;
+      wingR.add(wmR);
+      vmGroup.add(wingL, wingR);
+
+      if (entry.id === 'chicken' || entry.id === 'parrot') {
+        const beak = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.07, 0.2),
+          new THREE.MeshLambertMaterial({ color: entry.id === 'chicken' ? 0xf59e0b : 0x334155 })
+        );
+        beak.position.set(0, -0.36, -0.62);
+        vmGroup.add(beak);
+      }
+      const freq = entry.id === 'bee' || entry.id === 'bat' ? 16 : 6;
+      updateViewmodel = (t, _mv, sw) => {
+        const flap = Math.sin(t * freq) * (0.4 + sw * 0.3);
+        wingL.rotation.z = flap;
+        wingR.rotation.z = -flap;
+      };
+    } else if (entry.id === 'blaze' || entry.id === 'breeze') {
+      // Orbiting Blaze Rods or swirling Breeze Wind Wisps along bottom periphery!
+      const rL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.08), vmAccMat);
+      rL.position.set(-0.56, -0.3, -0.66);
+      const rR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.08), vmAccMat);
+      rR.position.set(0.56, -0.3, -0.66);
+      vmGroup.add(rL, rR);
+      updateViewmodel = (t, _mv, sw) => {
+        rL.position.y = -0.3 + Math.sin(t * 4.5) * 0.05 + sw * 0.1;
+        rR.position.y = -0.3 + Math.cos(t * 4.5) * 0.05 + sw * 0.1;
+        rL.rotation.y = t * 3;
+        rR.rotation.y = -t * 3;
+      };
+    } else if (entry.model.archetype === 'arachnid') {
+      // Spider / Cave Spider: 2 dark twitching chelicerae fangs low at outer corners!
+      const fL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.18), vmMat);
+      fL.position.set(-0.4, -0.4, -0.58);
+      fL.rotation.set(0.35, -0.25, -0.2);
+      const fR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.26, 0.18), vmMat);
+      fR.position.set(0.4, -0.4, -0.58);
+      fR.rotation.set(0.35, 0.25, 0.2);
+      vmGroup.add(fL, fR);
+      updateViewmodel = (t, mv, sw) => {
+        const tw = Math.sin(t * 10) * 0.04 * (0.3 + mv);
+        fL.rotation.z = -0.2 + tw - sw * 0.25;
+        fR.rotation.z = 0.2 - tw + sw * 0.25;
+      };
+    } else if (entry.model.archetype === 'biped' || entry.id === 'allay' || entry.id === 'vex') {
+      // ONLY true humanoid bipeds get first-person arms (Warden sculk arms, Piglin, Illagers, Snow Golem sticks, etc.)!
+      const isStick = entry.id === 'snow-golem';
+      const armW = isStick ? 0.06 : entry.id === 'warden' ? 0.18 : 0.13;
+      const armMat = isStick ? new THREE.MeshLambertMaterial({ color: 0x5c3a21 }) : vmMat;
+      const limbL = new THREE.Mesh(new THREE.BoxGeometry(armW, 0.42, armW), armMat);
+      limbL.position.set(-0.42, -0.34, -0.58);
+      limbL.rotation.set(-0.45, 0.15, -0.1);
+      const limbR = new THREE.Mesh(new THREE.BoxGeometry(armW, 0.42, armW), armMat);
+      limbR.position.set(0.42, -0.34, -0.58);
+      limbR.rotation.set(-0.45, -0.15, 0.1);
+      if (entry.id === 'warden' || entry.id === 'evoker' || entry.id === 'allay') {
+        const auraTip = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), vmAccMat);
+        auraTip.position.set(0, 0.22, 0);
+        limbR.add(auraTip);
+      }
+      vmGroup.add(limbL, limbR);
+      updateViewmodel = (t, mv, sw) => {
+        const bob = Math.sin(t * 8.5) * 0.035 * mv;
+        limbL.position.y = -0.34 + bob;
+        limbR.position.y = -0.34 - bob + Math.sin(sw * Math.PI) * 0.18;
+        limbR.rotation.x = -0.45 - Math.sin(sw * Math.PI) * 0.85;
+      };
+    }
+    // All other quadrupeds, aquatic mobs, Ghast, Slime, Shulker & Guardians get clean unobstructed POV (ZERO fake hands!)
+
     camera.add(vmGroup);
     scene.add(camera);
 
@@ -228,19 +362,64 @@ export function WikiMobPovPage() {
       update: (t: number, walk: number) => void;
     }[] = [];
 
-    const villagerNpc = createVillagerRig(1.0, 'librarian');
-    villagerNpc.root.position.set(15.5, 2.0, 7.5);
-    scene.add(villagerNpc.root);
-    npcs.push({
-      root: villagerNpc.root,
-      pos: new THREE.Vector3(15.5, 2.0, 7.5),
-      yaw: 0,
-      anchor: new THREE.Vector3(15.5, 2.0, 7.5),
-      radius: 1.4,
-      speed: 0.7,
-      phase: 0,
-      update: (t, w) => villagerNpc.updatePose({ elapsed: t, walking: w }),
-    });
+    // Spawn biome-authentic anchor NPC (Enderman in End, Wither Skeleton in Nether, Bogged in Trial, Villager in Overworld!)
+    if (arenaBiome === 'end') {
+      const endermanNpc = createEndermanRig(1.0);
+      endermanNpc.root.position.set(15.5, 2.0, 9.5);
+      scene.add(endermanNpc.root);
+      npcs.push({
+        root: endermanNpc.root,
+        pos: new THREE.Vector3(15.5, 2.0, 9.5),
+        yaw: 0,
+        anchor: new THREE.Vector3(15.5, 2.0, 9.5),
+        radius: 2.8,
+        speed: 0.55,
+        phase: 0,
+        update: (t, w) => endermanNpc.updatePose({ elapsed: t, walking: w }),
+      });
+    } else if (arenaBiome === 'nether') {
+      const witherSkelNpc = createSkeletonRig(1.0, 'wither');
+      witherSkelNpc.root.position.set(15.5, 2.0, 9.5);
+      scene.add(witherSkelNpc.root);
+      npcs.push({
+        root: witherSkelNpc.root,
+        pos: new THREE.Vector3(15.5, 2.0, 9.5),
+        yaw: 0,
+        anchor: new THREE.Vector3(15.5, 2.0, 9.5),
+        radius: 2.4,
+        speed: 0.65,
+        phase: 0,
+        update: (t, w) => witherSkelNpc.updatePose({ elapsed: t, walking: w, aiming: 0.4 }),
+      });
+    } else if (arenaBiome === 'trial') {
+      const boggedNpc = createSkeletonRig(1.0, 'bogged');
+      boggedNpc.root.position.set(15.5, 2.0, 9.5);
+      scene.add(boggedNpc.root);
+      npcs.push({
+        root: boggedNpc.root,
+        pos: new THREE.Vector3(15.5, 2.0, 9.5),
+        yaw: 0,
+        anchor: new THREE.Vector3(15.5, 2.0, 9.5),
+        radius: 2.2,
+        speed: 0.6,
+        phase: 0,
+        update: (t, w) => boggedNpc.updatePose({ elapsed: t, walking: w, aiming: 0.55 }),
+      });
+    } else if (arenaBiome !== 'cave' && arenaBiome !== 'ocean') {
+      const villagerNpc = createVillagerRig(1.0, 'librarian');
+      villagerNpc.root.position.set(15.5, 2.0, 7.5);
+      scene.add(villagerNpc.root);
+      npcs.push({
+        root: villagerNpc.root,
+        pos: new THREE.Vector3(15.5, 2.0, 7.5),
+        yaw: 0,
+        anchor: new THREE.Vector3(15.5, 2.0, 7.5),
+        radius: 1.4,
+        speed: 0.7,
+        phase: 0,
+        update: (t, w) => villagerNpc.updatePose({ elapsed: t, walking: w }),
+      });
+    }
 
     const peerIds =
       arenaBiome === 'trial'
@@ -504,14 +683,12 @@ export function WikiMobPovPage() {
         npc.update(elapsed, dist > 0.12 ? 0.85 : 0.15);
       }
 
-      // First-person limb bob & ability swing
+      // Anatomy-accurate viewmodel bob & ability pulse
       swingAnim = Math.max(0, swingAnim - dt * 3.8);
       const bob = Math.sin(elapsed * 8.5) * 0.035 * moveAmt;
-      limbL.position.y = -0.34 + bob;
-      limbR.position.y = -0.34 - bob + Math.sin(swingAnim * Math.PI) * 0.18;
-      limbR.rotation.x = -0.45 - Math.sin(swingAnim * Math.PI) * 0.85;
+      updateViewmodel(elapsed, moveAmt, swingAnim);
 
-      camera.position.set(pos.x, pos.y + eyeHeight + Math.abs(bob) * 0.5, pos.z);
+      camera.position.set(pos.x, pos.y + eyeHeight + Math.abs(bob) * 0.45, pos.z);
       camera.rotation.order = 'YXZ';
       camera.rotation.y = smoothYaw;
       camera.rotation.x = smoothPitch;
@@ -577,14 +754,14 @@ export function WikiMobPovPage() {
           )}
 
           {/* Top Controls Pill */}
-          <div className="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap justify-between gap-2">
-            <div className="bg-[#090b14]/84 border border-white/20 px-3 py-1.5 font-pixel-ui text-[11px] text-[#e2e8f0]">
+          <div className="pointer-events-none absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-[#090b14]/84 border border-white/20 px-2.5 py-1.5 font-pixel-ui text-[10px] text-[#e2e8f0]">
               {canFly
-                ? 'WASD Fly · SPACE Up · SHIFT Down · LEFT-CLICK Ability · RIGHT-CLICK Doors'
-                : 'WASD Move · SPACE Jump/Swim · LEFT-CLICK Ability · RIGHT-CLICK Doors'}
+                ? 'WASD Fly · SPACE Up · SHIFT Down · CLICK Ability · R-CLICK Doors'
+                : 'WASD Move · SPACE Jump/Swim · CLICK Ability · R-CLICK Doors'}
             </div>
             <div
-              className="bg-[#090b14]/84 border px-3 py-1.5 font-pixel-ui text-[11px]"
+              className="bg-[#090b14]/84 border px-2.5 py-1.5 font-pixel-ui text-[10px] shrink-0"
               style={{ borderColor: `${entry.accent}88`, color: entry.accent }}
             >
               HP {entry.stats.health} · {canFly ? 'FLIGHT MODE' : isLeaper ? 'SUPER LEAP' : '44×44 WORLD'}

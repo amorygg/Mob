@@ -323,7 +323,94 @@ export function MobAvatarIcon({ mobId, size = 56, className = '' }: MobAvatarIco
         )}
 
         {/* Species & Archetype-specific Eyes & Mouth */}
-        {mobId === 'phantom' ? (
+        {mobId === 'wandering-trader' ? (
+          <>
+            {/* Authentic Blue-Hooded Gold-Trimmed Villager Wandering Trader Icon! */}
+            <rect width="16" height="16" fill="#c99c77" />
+            <rect x="0" y="0" width="16" height="3" fill="#1d4ed8" />
+            <rect x="0" y="3" width="16" height="1" fill="#facc15" />
+            <rect x="0" y="0" width="2" height="16" fill="#1d4ed8" />
+            <rect x="14" y="0" width="2" height="16" fill="#1d4ed8" />
+            <rect x="2" y="6" width="12" height="2" fill="#472c1a" />
+            <rect x="2" y="8" width="4" height="2" fill="#f8fafc" />
+            <rect x="10" y="8" width="4" height="2" fill="#f8fafc" />
+            <rect x="4" y="8" width="2" height="2" fill="#22a854" />
+            <rect x="10" y="8" width="2" height="2" fill="#22a854" />
+            <rect x="6" y="10" width="4" height="5" fill="#b3835e" />
+            <rect x="7" y="10" width="2" height="4" fill="#d4a782" />
+          </>
+        ) : mobId === 'witch' ? (
+          <>
+            <rect width="16" height="16" fill="#c99c77" />
+            <rect x="0" y="0" width="16" height="4" fill="#1e293b" />
+            <rect x="3" y="3" width="10" height="1" fill="#22c55e" />
+            <rect x="2" y="6" width="12" height="2" fill="#472c1a" />
+            <rect x="2" y="8" width="4" height="2" fill="#f8fafc" />
+            <rect x="10" y="8" width="4" height="2" fill="#f8fafc" />
+            <rect x="4" y="8" width="2" height="2" fill="#7c3aed" />
+            <rect x="10" y="8" width="2" height="2" fill="#7c3aed" />
+            <rect x="6" y="10" width="4" height="5" fill="#b3835e" />
+            <rect x="9" y="12" width="1" height="1" fill="#3f6212" />
+          </>
+        ) : mobId === 'pillager' || mobId === 'vindicator' || mobId === 'evoker' ? (
+          <>
+            <rect width="16" height="16" fill="#8f969c" />
+            <rect x="2" y="5" width="12" height="2" fill="#262b33" />
+            <rect x="2" y="7" width="4" height="2" fill="#f8fafc" />
+            <rect x="10" y="7" width="4" height="2" fill="#f8fafc" />
+            <rect x="4" y="7" width="2" height="2" fill={e} />
+            <rect x="10" y="7" width="2" height="2" fill={e} />
+            <rect x="6" y="9" width="4" height="5" fill="#787f85" />
+          </>
+        ) : mobId === 'skeleton-horse' ? (
+          <>
+            <rect width="16" height="16" fill="#d8dfe6" />
+            <rect x="2" y="5" width="4" height="3" fill="#181c24" />
+            <rect x="10" y="5" width="4" height="3" fill="#181c24" />
+            <rect x="6" y="9" width="4" height="2" fill="#475569" />
+            <rect x="3" y="12" width="10" height="2" fill="#181c24" />
+          </>
+        ) : mobId === 'sheep' ? (
+          <>
+            <rect width="16" height="16" fill="#d9c2ad" />
+            <rect x="0" y="0" width="16" height="4" fill="#f3f5f8" />
+            <rect x="1" y="6" width="2" height="2" fill="#18181b" />
+            <rect x="3" y="6" width="2" height="2" fill="#ffffff" />
+            <rect x="11" y="6" width="2" height="2" fill="#ffffff" />
+            <rect x="13" y="6" width="2" height="2" fill="#18181b" />
+            <rect x="5" y="10" width="6" height="4" fill="#e8b4ba" />
+          </>
+        ) : mobId === 'ender-dragon' ? (
+          <>
+            <rect width="16" height="16" fill="#1e1a2b" />
+            <rect x="0" y="0" width="16" height="2" fill="#524c66" />
+            <rect x="1" y="5" width="5" height="3" fill="#f5d0fe" />
+            <rect x="10" y="5" width="5" height="3" fill="#f5d0fe" />
+            <rect x="3" y="5" width="2" height="3" fill="#d946ef" />
+            <rect x="11" y="5" width="2" height="3" fill="#d946ef" />
+            <rect x="4" y="11" width="8" height="3" fill="#322c45" />
+            <rect x="5" y="12" width="2" height="1" fill="#69637d" />
+            <rect x="9" y="12" width="2" height="1" fill="#69637d" />
+          </>
+        ) : mobId === 'ghast' ? (
+          <>
+            <rect width="16" height="16" fill="#f1f5f9" />
+            <rect x="2" y="6" width="4" height="2" fill="#272c36" />
+            <rect x="10" y="6" width="4" height="2" fill="#272c36" />
+            <rect x="2" y="8" width="2" height="6" fill="#94a3b8" />
+            <rect x="12" y="8" width="2" height="6" fill="#94a3b8" />
+            <rect x="6" y="11" width="4" height="3" fill="#525a6b" />
+          </>
+        ) : mobId === 'blaze' ? (
+          <>
+            <rect width="16" height="16" fill="#f59e0b" />
+            <rect x="0" y="0" width="16" height="4" fill="#9a3412" />
+            <rect x="2" y="6" width="4" height="3" fill="#431407" />
+            <rect x="10" y="6" width="4" height="3" fill="#431407" />
+            <rect x="3" y="7" width="2" height="2" fill="#fef08a" />
+            <rect x="11" y="7" width="2" height="2" fill="#fef08a" />
+          </>
+        ) : mobId === 'phantom' ? (
           <>
             <rect x="2" y="0" width="12" height="4" fill="#d4ccb4" />
             <rect x="6" y="4" width="4" height="5" fill="#d4ccb4" />
@@ -406,10 +493,13 @@ export function MobAvatarIcon({ mobId, size = 56, className = '' }: MobAvatarIco
           </>
         ) : m.archetype === 'boss-wither' ? (
           <>
-            <rect x="2" y="6" width="3" height="2" fill={e} />
-            <rect x="6" y="5" width="4" height="3" fill={a} />
-            <rect x="11" y="6" width="3" height="2" fill={e} />
-            <rect x="4" y="11" width="8" height="2" fill="#101218" />
+            <rect width="16" height="16" fill="#18181f" />
+            <rect x="2" y="6" width="4" height="2" fill="#f8fafc" />
+            <rect x="10" y="6" width="4" height="2" fill="#f8fafc" />
+            <rect x="3" y="11" width="10" height="3" fill="#09090d" />
+            <rect x="5" y="11" width="1" height="3" fill="#475569" />
+            <rect x="8" y="11" width="1" height="3" fill="#475569" />
+            <rect x="11" y="11" width="1" height="3" fill="#475569" />
           </>
         ) : (
           <>

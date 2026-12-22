@@ -277,6 +277,47 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
     const eyeHex = hexStr(cfg.eye);
 
     // 1. PHANTOM — Authentic pale bone skull cap + blazing neon-green undead eyes!
+    if (mobId === 'wandering-trader') {
+      // Authentic Minecraft Wandering Trader royal blue robe with golden embroidered lapels & leather sash!
+      fillBase(ctx, rand, 0x1e40af, 12);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(5, 0, 2, 16);
+      ctx.fillRect(9, 0, 2, 16);
+      ctx.fillRect(0, 14, 16, 2);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(7, 0, 2, 14);
+      // Brown leather belt + travel pouch
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(0, 9, 16, 2);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(6, 9, 4, 2);
+      return;
+    }
+
+    if (mobId === 'evoker') {
+      // Charcoal Illager robe with gold-embroidered trim!
+      fillBase(ctx, rand, 0x27272a, 10);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(5, 0, 2, 16);
+      ctx.fillRect(9, 0, 2, 16);
+      ctx.fillRect(0, 14, 16, 2);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(7, 0, 2, 14);
+      return;
+    }
+
+    if (mobId === 'witch') {
+      // Deep purple alchemist cloak with emerald vial buckle!
+      fillBase(ctx, rand, 0x4c1d95, 12);
+      ctx.fillStyle = '#2e1065';
+      ctx.fillRect(6, 0, 4, 16);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 9, 16, 2);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(7, 9, 2, 2);
+      return;
+    }
+
     if (mobId === 'phantom') {
       // Exposed pale bleached bone forehead & bridge
       ctx.fillStyle = '#d4ccb4';
@@ -407,13 +448,29 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
     }
 
     // 9. ILLAGERS, WITCH & WANDERING TRADER
-    if (
-      mobId === 'pillager' ||
-      mobId === 'vindicator' ||
-      mobId === 'evoker' ||
-      mobId === 'witch' ||
-      mobId === 'wandering-trader'
-    ) {
+    if (mobId === 'wandering-trader' || mobId === 'witch') {
+      // Authentic classic Minecraft Villager face (thick brown unibrow + emerald white-sclera eyes!)
+      ctx.fillStyle = '#ad7e5a';
+      ctx.fillRect(0, 0, 1, 16);
+      ctx.fillRect(15, 0, 1, 16);
+      ctx.fillRect(0, 15, 16, 1);
+      ctx.fillStyle = '#472c1a';
+      ctx.fillRect(2, 6, 12, 2);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(2, 8, 4, 2);
+      ctx.fillRect(10, 8, 4, 2);
+      ctx.fillStyle = mobId === 'witch' ? '#7c3aed' : '#22a854';
+      ctx.fillRect(4, 8, 2, 2);
+      ctx.fillRect(10, 8, 2, 2);
+      ctx.fillStyle = '#14532d';
+      ctx.fillRect(4, 8, 1, 1);
+      ctx.fillRect(11, 8, 1, 1);
+      ctx.fillStyle = '#734b31';
+      ctx.fillRect(5, 14, 6, 1);
+      return;
+    }
+    if (mobId === 'pillager' || mobId === 'vindicator' || mobId === 'evoker') {
+      // Iconic Illager grey face with furrowed dark unibrow + white-sclera eyes!
       ctx.fillStyle = '#262b33';
       ctx.fillRect(2, 5, 12, 2);
       ctx.fillStyle = '#f8fafc';
@@ -854,29 +911,41 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
     if (mobId === 'wither') {
-      fillBase(ctx, rand, 0x1e1e26, 10);
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(2, 6, 4, 3);
-      ctx.fillRect(10, 6, 4, 3);
-      ctx.fillStyle = '#38bdf8';
-      ctx.fillRect(3, 7, 2, 1);
-      ctx.fillRect(11, 7, 2, 1);
+      // Menacing charred pitch-black Wither Skull with pure ghostly glowing-white slit eyes!
+      fillBase(ctx, rand, 0x18181f, 8);
       ctx.fillStyle = '#09090d';
-      ctx.fillRect(3, 12, 10, 2);
-      ctx.fillStyle = '#64748b';
-      ctx.fillRect(5, 12, 1, 2);
-      ctx.fillRect(8, 12, 1, 2);
-      ctx.fillRect(11, 12, 1, 2);
+      ctx.fillRect(1, 5, 5, 4);
+      ctx.fillRect(10, 5, 5, 4);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(2, 6, 3, 2);
+      ctx.fillRect(11, 6, 3, 2);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(2, 6, 1, 2);
+      ctx.fillRect(13, 6, 1, 2);
+      // Hollow skeletal nasal cavity & grimacing teeth
+      ctx.fillStyle = '#0b0b10';
+      ctx.fillRect(7, 9, 2, 2);
+      ctx.fillRect(2, 12, 12, 3);
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(4, 12, 1, 3);
+      ctx.fillRect(7, 12, 2, 3);
+      ctx.fillRect(11, 12, 1, 3);
       return;
     }
     if (mobId === 'ender-dragon') {
-      fillBase(ctx, rand, 0x161221, 9);
+      // Obsidian dragon skull with blazing bright magenta eyes & grey scale highlight!
+      fillBase(ctx, rand, 0x1d1929, 9);
+      ctx.fillStyle = '#474259';
+      ctx.fillRect(0, 0, 16, 2);
       ctx.fillStyle = '#f5d0fe';
-      ctx.fillRect(1, 6, 5, 2);
-      ctx.fillRect(10, 6, 5, 2);
-      ctx.fillStyle = '#c026d3';
-      ctx.fillRect(3, 6, 2, 2);
-      ctx.fillRect(11, 6, 2, 2);
+      ctx.fillRect(1, 4, 5, 3);
+      ctx.fillRect(10, 4, 5, 3);
+      ctx.fillStyle = '#d946ef';
+      ctx.fillRect(2, 4, 3, 3);
+      ctx.fillRect(11, 4, 3, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(3, 5, 1, 1);
+      ctx.fillRect(12, 5, 1, 1);
       return;
     }
 
@@ -922,6 +991,47 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
 export function getWikiMobBodyTexture(mobId: string, cfg: WikiModelConfig): THREE.CanvasTexture {
   return makeTex(`wiki-body-v2-${mobId}`, mobId.length * 131 + (cfg.secondary & 0xfff), (ctx, rand) => {
     fillBase(ctx, rand, cfg.primary, 14);
+
+    if (mobId === 'wandering-trader') {
+      // Authentic Minecraft Wandering Trader royal blue robe with golden embroidered lapels & leather sash!
+      fillBase(ctx, rand, 0x1e40af, 12);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(5, 0, 2, 16);
+      ctx.fillRect(9, 0, 2, 16);
+      ctx.fillRect(0, 14, 16, 2);
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(7, 0, 2, 14);
+      // Brown leather belt + travel pouch
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(0, 9, 16, 2);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(6, 9, 4, 2);
+      return;
+    }
+
+    if (mobId === 'evoker') {
+      // Charcoal Illager robe with gold-embroidered trim!
+      fillBase(ctx, rand, 0x27272a, 10);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(5, 0, 2, 16);
+      ctx.fillRect(9, 0, 2, 16);
+      ctx.fillRect(0, 14, 16, 2);
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(7, 0, 2, 14);
+      return;
+    }
+
+    if (mobId === 'witch') {
+      // Deep purple alchemist cloak with emerald vial buckle!
+      fillBase(ctx, rand, 0x4c1d95, 12);
+      ctx.fillStyle = '#2e1065';
+      ctx.fillRect(6, 0, 4, 16);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 9, 16, 2);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(7, 9, 2, 2);
+      return;
+    }
 
     if (mobId === 'phantom') {
       // Iconic Phantom exposed pale bone spine & ribcage across dark navy back!

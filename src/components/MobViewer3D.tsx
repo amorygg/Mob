@@ -106,23 +106,31 @@ export function MobViewer3D({ mobId, villagerProfession }: MobViewer3DProps) {
                     : '#0f161a';
     scene.background = new THREE.Color(bgHex);
 
+    const isDragon = mobId === 'ender-dragon';
     const isTall =
       mobId === 'enderman' ||
       mobId === 'wither-skeleton' ||
       mobId === 'iron-golem' ||
-      (wikiEntry ? wikiEntry.stats.height >= 2.2 || wikiEntry.model.archetype === 'dragon' || wikiEntry.model.archetype === 'boss-wither' : false);
+      mobId === 'horse' ||
+      mobId === 'donkey' ||
+      mobId === 'mule' ||
+      mobId === 'skeleton-horse' ||
+      mobId === 'camel' ||
+      mobId === 'llama' ||
+      mobId === 'ghast' ||
+      (wikiEntry ? wikiEntry.stats.height >= 2.1 || wikiEntry.model.archetype === 'boss-wither' : false);
     const isSmall =
       mobId === 'pig' ||
       mobId === 'cat' ||
       mobId === 'wolf' ||
       (wikiEntry ? wikiEntry.stats.height <= 0.75 && wikiEntry.model.archetype !== 'floating' : false);
-    const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 40);
+    const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 45);
     camera.position.set(
       0,
-      isTall ? 2.15 : isSmall ? 1.15 : 1.55,
-      isTall ? 5.6 : isSmall ? 2.95 : 4.2
+      isDragon ? 2.65 : isTall ? 2.15 : isSmall ? 1.15 : 1.55,
+      isDragon ? 7.8 : isTall ? 5.6 : isSmall ? 2.95 : 4.2
     );
-    camera.lookAt(0, isTall ? 1.38 : isSmall ? 0.55 : 1.0, 0);
+    camera.lookAt(0, isDragon ? 1.45 : isTall ? 1.38 : isSmall ? 0.55 : 1.0, 0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: false });
     renderer.setSize(w, h);
@@ -131,10 +139,13 @@ export function MobViewer3D({ mobId, villagerProfession }: MobViewer3DProps) {
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xd4e8ff, 0x1d242e, 0.96));
-    const dir = new THREE.DirectionalLight(0xfff2d6, 1.18);
+    scene.add(new THREE.HemisphereLight(0xdceeff, 0x262e3d, 1.08));
+    const dir = new THREE.DirectionalLight(0xfff4dc, 1.22);
     dir.position.set(3, 5, 4);
     scene.add(dir);
+    const rim = new THREE.DirectionalLight(isDragon ? 0xd8b4fe : 0xa5c8ff, 0.55);
+    rim.position.set(-4, 3, -4);
+    scene.add(rim);
 
     const tex = getVoxelTextures();
     const pedestalMat =
@@ -142,7 +153,9 @@ export function MobViewer3D({ mobId, villagerProfession }: MobViewer3DProps) {
         ? new THREE.MeshLambertMaterial({ color: 0x2a1f3d })
         : mobId === 'wither-skeleton' || wikiEntry?.catalogDimension === 'nether'
           ? new THREE.MeshLambertMaterial({ color: 0x451a1f })
-          : mobId === 'drowned' || wikiEntry?.primaryBiome === 'ocean-river'
+          : mobId === 'drowned' ||
+              wikiEntry?.primaryBiome === 'ocean-river' ||
+              wikiEntry?.model.archetype === 'aquatic'
             ? new THREE.MeshLambertMaterial({ map: tex.water })
             : mobId === 'husk' || wikiEntry?.primaryBiome === 'desert'
               ? new THREE.MeshLambertMaterial({ color: 0xc9b37e })
