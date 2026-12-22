@@ -1,9 +1,11 @@
 {
   "nav": {
     "home": "Beranda",
+    "catalog": "Katalog Mob",
     "mobBook": "Buku Mob",
     "pov": "Jadi Zombi",
     "meet": "Temui Zombi",
+    "siege": "Zombi vs Pemain",
     "quiz": "Kuis & Mobdle",
     "about": "Tentang"
   },
@@ -25,7 +27,9 @@
     "povTitle": "Jadi Mob (POV)",
     "povDesc": "Sudut pandang orang pertama Zombi lengkap dengan tangan terulur. Berlindung di bayangan pohon saat fajar, dobrak pintu kayu, kejar Villager!",
     "meetTitle": "Temui Mob (Pemain)",
-    "meetDesc": "Masuk arena desa 32×32 dengan hotbar 5 slot: tebas pedang, nyalakan matahari, pasang pintu, atau sembuhkan Zombi!",
+    "meetDesc": "Masuk arena desa 32×32 dengan hotbar 7 slot: tebas pedang critical, nyalakan matahari, atau sembuhkan Zombi!",
+    "siegeTitle": "Zombi vs Pemain (Kepungan Gerombolan)",
+    "siegeDesc": "Gerombolan 11–18 Zombi mengepung desa! Sembunyi di dalam rumah (C), perbaiki pintu kayu, lempar Lonceng Umpan & bertahan sampai fajar!",
     "bookTitle": "Buku Mob Zombi",
     "bookDesc": "Putar model 3D Zombi orisinal, lihat statistik & drop, aktifkan Indera Zombi, dan lengkapi Mob Dex kamu.",
     "quizTitle": "Kuis & Mini Mobdle",

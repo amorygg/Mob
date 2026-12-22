@@ -1,0 +1,167 @@
+{
+  "id": "skeleton",
+  "name": "Skeleton",
+  "nameId": "Kerangka (Skeleton)",
+  "type": "hostile",
+  "category": "undead",
+  "dimension": "overworld",
+  "biomes": ["All Overworld Night Biomes", "Dark Caves", "Soul Sand Valley (Nether)"],
+  "stats": {
+    "health": 20,
+    "armor": 0,
+    "speed": 0.25,
+    "eyeHeight": 1.74,
+    "height": 1.99,
+    "attackDamage": 4,
+    "detectionRange": 16
+  },
+  "drops": [
+    { "item": "Bones", "chance": "0-2 (common)" },
+    { "item": "Arrows", "chance": "0-2 (common)" },
+    { "item": "Bow", "chance": "Rare (8.5%)" },
+    { "item": "Music Disc (via Creeper kill)", "chance": "Special!" }
+  ],
+  "funFacts": [
+    {
+      "id": "skeleton-strafe",
+      "title": "Strafing Archer AI",
+      "titleId": "AI Pemanah Menghindar",
+      "text": "Skeletons strafe sideways while drawing their bow and sprint backward if a player rushes within 4 blocks!",
+      "textId": "Skeleton bergerak menyamping saat menarik busur dan mundur cepat jika pemain mendekat dalam jarak 4 blok!",
+      "unlockHint": "Face a strafing Skeleton in Meet the Skeleton mode.",
+      "unlockHintId": "Hadapi Skeleton di mode Temui Skeleton."
+    },
+    {
+      "id": "skeleton-wolves",
+      "title": "Terrified of Wolves",
+      "titleId": "Takut pada Serigala (Wolf)",
+      "text": "Skeletons actively flee from Wolves — because Wolves naturally hunt Skeletons for their bones!",
+      "textId": "Skeleton langsung kabur saat melihat Wolf karena serigala secara alami memburu tulang mereka!",
+      "unlockHint": "Summon a Wolf Ally (Slot 3) in Meet the Skeleton mode.",
+      "unlockHintId": "Panggil Serigala (Slot 3) di mode Temui Skeleton."
+    },
+    {
+      "id": "skeleton-disc",
+      "title": "Music Disc Maker",
+      "titleId": "Penghasil Music Disc",
+      "text": "If a Skeleton's arrow deals the final blow to a Creeper, that Creeper drops a rare Music Disc!",
+      "textId": "Jika panah Skeleton memberikan serangan terakhir pada Creeper, Creeper akan menjatuhkan Music Disc langka!",
+      "unlockHint": "Snipe the green Creeper target in Skeleton POV mode.",
+      "unlockHintId": "Panah target Creeper hijau di mode POV Skeleton."
+    },
+    {
+      "id": "skeleton-sun",
+      "title": "Undead Sunlight Burn",
+      "titleId": "Terbakar Sinar Matahari",
+      "text": "Just like Zombies, unhelmeted Skeletons burn in direct daylight and run for water or shade under trees.",
+      "textId": "Sama seperti Zombi, Skeleton tanpa helm terbakar di bawah matahari dan lari mencari air atau tempat teduh.",
+      "unlockHint": "Flip Sunrise in Meet the Skeleton mode or inspect Burn pose in Mob Book.",
+      "unlockHintId": "Nyalakan Matahari di mode Meet Skeleton atau lihat pose Burn di Buku Mob."
+    },
+    {
+      "id": "skeleton-sink",
+      "title": "Sinks & Never Drowns",
+      "titleId": "Tenggelam Tapi Tak Bisa Mati Lemas",
+      "text": "Skeletons cannot swim — they sink straight to the bottom of water, yet they never drown or turn into Drowned.",
+      "textId": "Skeleton tidak bisa berenang dan tenggelam ke dasar air, tetapi mereka tidak pernah kehabisan napas!",
+      "unlockHint": "Answer correctly in the Skeleton Quiz.",
+      "unlockHintId": "Jawab pertanyaan dengan benar di Kuis Skeleton."
+    },
+    {
+      "id": "skeleton-stray",
+      "title": "Freezes into a Stray",
+      "titleId": "Membeku Menjadi Stray",
+      "text": "Trapping a Skeleton in Powder Snow for ~22 seconds freezes it into a Stray, which shoots Arrows of Slowness!",
+      "textId": "Menjebak Skeleton di Powder Snow selama ~22 detik mengubahnya menjadi Stray yang menembakkan panah Slowness!",
+      "unlockHint": "Answer correctly in the Skeleton Quiz or reveal in Mob Book.",
+      "unlockHintId": "Jawab di Kuis Skeleton atau buka di Buku Mob."
+    }
+  ],
+  "quiz": [
+    {
+      "id": "sq1",
+      "question": "Which friendly/neutral mob makes Skeletons panic and run away?",
+      "questionId": "Mob mana yang membuat Skeleton panik dan langsung melarikan diri?",
+      "options": ["Cat", "Wolf", "Chicken", "Iron Golem"],
+      "optionsId": ["Kucing (Cat)", "Serigala (Wolf)", "Ayam (Chicken)", "Iron Golem"],
+      "answerIndex": 1,
+      "factId": "skeleton-wolves",
+      "explanation": "Wolves hunt Skeletons for their bones, so Skeletons actively flee whenever a Wolf gets close!",
+      "explanationId": "Wolf memburu Skeleton demi tulangnya, sehingga Skeleton langsung kabur saat Wolf mendekat!"
+    },
+    {
+      "id": "sq2",
+      "question": "What special item drops if a Skeleton's arrow kills a Creeper?",
+      "questionId": "Item spesial apa yang jatuh jika panah Skeleton membunuh Creeper?",
+      "options": ["Diamond", "Music Disc", "Wither Skull", "Emerald"],
+      "optionsId": ["Diamond", "Music Disc", "Wither Skull", "Emerald"],
+      "answerIndex": 1,
+      "factId": "skeleton-disc",
+      "explanation": "A Creeper killed by a Skeleton (or Stray) arrow always drops a random Music Disc!",
+      "explanationId": "Creeper yang mati terkena panah Skeleton selalu menjatuhkan Music Disc!"
+    },
+    {
+      "id": "sq3",
+      "question": "What happens if a Skeleton stands inside Powder Snow for ~22 seconds?",
+      "questionId": "Apa yang terjadi jika Skeleton terperangkap di Powder Snow selama ~22 detik?",
+      "options": [
+        "It melts into Bone Meal",
+        "It transforms into a Stray",
+        "It turns into a Wither Skeleton",
+        "Nothing happens"
+      ],
+      "optionsId": [
+        "Meleleh menjadi Bone Meal",
+        "Berubah menjadi Stray",
+        "Berubah menjadi Wither Skeleton",
+        "Tidak terjadi apa-apa"
+      ],
+      "answerIndex": 1,
+      "factId": "skeleton-stray",
+      "explanation": "Powder Snow converts a regular Skeleton into a frosty Stray that shoots Slowness arrows!",
+      "explanationId": "Powder Snow mengubah Skeleton biasa menjadi Stray yang menembakkan panah Slowness!"
+    },
+    {
+      "id": "sq4",
+      "question": "What happens when a Skeleton falls into deep water?",
+      "questionId": "Apa yang terjadi saat Skeleton jatuh ke air yang dalam?",
+      "options": [
+        "It swims quickly to shore",
+        "It transforms into a Drowned",
+        "It sinks to the bottom and cannot drown",
+        "It immediately dissolves"
+      ],
+      "optionsId": [
+        "Berenang cepat ke tepi",
+        "Berubah menjadi Drowned",
+        "Tenggelam ke dasar dan tidak bisa mati lemas",
+        "Langsung hancur"
+      ],
+      "answerIndex": 2,
+      "factId": "skeleton-sink",
+      "explanation": "Undead Skeletons sink in water and never lose air — they can even shoot arrows underwater!",
+      "explanationId": "Skeleton tenggelam di air dan tidak butuh udara — mereka bahkan tetap bisa memanah!"
+    },
+    {
+      "id": "sq5",
+      "question": "What does a Skeleton do when a player runs right up next to it (within 4 blocks)?",
+      "questionId": "Apa yang dilakukan Skeleton jika pemain berlari sangat dekat (di bawah 4 blok)?",
+      "options": [
+        "Stands completely still",
+        "Strafes sideways and backs away while shooting",
+        "Drops its bow and runs forever",
+        "Explodes"
+      ],
+      "optionsId": [
+        "Diam di tempat",
+        "Bergerak menyamping dan mundur sambil memanah",
+        "Menjatuhkan busurnya",
+        "Meledak"
+      ],
+      "answerIndex": 1,
+      "factId": "skeleton-strafe",
+      "explanation": "Skeletons have smart archer AI: they strafe and backpedal to keep their ideal firing range!",
+      "explanationId": "Skeleton punya AI pemanah pintar: mereka menyamping dan mundur untuk menjaga jarak tembak!"
+    }
+  ]
+}

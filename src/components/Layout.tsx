@@ -5,7 +5,7 @@ import { useGameStore } from '../store/gameStore';
 import { useTranslation } from '../i18n/useTranslation';
 import { soundEngine } from '../game/audio/soundEngine';
 import { FactToast } from './FactToast';
-import zombieData from '../data/mobs/zombie.json';
+import { ALL_FACTS } from '../data/mobs/catalog';
 
 interface LayoutProps {
   children: ReactNode;
@@ -25,11 +25,11 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
 
   const navItems = [
     { to: '/', label: t.nav.home },
-    { to: '/mob/zombie', label: t.nav.mobBook },
-    { to: '/mob/zombie/pov', label: t.nav.pov },
-    { to: '/mob/zombie/meet', label: t.nav.meet },
+    { to: '/mobs', label: t.nav.catalog },
+    { to: '/mob/zombie', label: 'Zombie' },
+    { to: '/mob/skeleton', label: 'Skeleton' },
+    { to: '/mob/zombie/siege', label: t.nav.siege },
     { to: '/quiz', label: t.nav.quiz },
-    { to: '/about', label: t.nav.about },
   ];
 
   const handleToggleDay = () => {
@@ -66,8 +66,8 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
               <span className="font-pixel-title text-sm sm:text-base text-[#9bff66] pixel-shadow-sm block">
                 Mob
               </span>
-              <span className="font-pixel-ui text-[10px] text-[#7ea674] tracking-wider">
-                ZOMBIE EDITION
+              <span className="font-pixel-ui text-[10px] text-[#e8a848] tracking-wider">
+                MULTI-MOB 3D
               </span>
             </div>
           </Link>
@@ -80,7 +80,7 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
                   key={item.to}
                   to={item.to}
                   onClick={() => soundEngine.playClick()}
-                  className={`font-pixel-ui text-xs px-2.5 py-1.5 border-2 transition-colors ${
+                  className={`font-pixel-ui text-[11px] px-2 py-1 border-2 whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-[#367028] border-[#7de359] text-white'
                       : 'bg-[#1a241c] border-[#0a0f0b] text-[#bad4b4] hover:text-white hover:bg-[#243327]'
@@ -94,13 +94,13 @@ export function Layout({ children, fullBleed = false }: LayoutProps) {
 
           <div className="flex items-center gap-1.5">
             <Link
-              to="/mob/zombie"
+              to="/mobs"
               onClick={() => soundEngine.playClick()}
-              title="Mob Dex Progress"
-              className="hidden md:inline-flex items-center gap-1.5 px-2 py-1 bg-[#1a241c] border-2 border-[#0a0f0b] font-pixel-ui text-[11px] text-[#a8ff60]"
+              title="Total Mob Dex Progress"
+              className="hidden md:inline-flex items-center gap-1.5 px-2 py-1 bg-[#141729] border-2 border-[#0a0f0b] font-pixel-ui text-[11px] text-[#a8ff60]"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              {unlockedFacts.length}/{zombieData.funFacts.length}
+              {unlockedFacts.length}/{ALL_FACTS.length}
             </Link>
 
             <button

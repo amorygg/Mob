@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { getVoxelTextures } from '../textures/voxelTextures';
 import { createIronHelmetMesh } from '../engine/arenaEffects';
 
-export type ZombieVariant = 'normal' | 'baby' | 'helmet';
+export type ZombieVariant = 'normal' | 'baby' | 'helmet' | 'drowned' | 'husk' | 'zombie-villager';
 
 export interface ZombieRig {
   root: THREE.Group;
@@ -57,8 +57,26 @@ export function createZombieRig(scale = 1, variant: ZombieVariant = 'normal'): Z
 
   const materials: THREE.MeshLambertMaterial[] = [];
 
-  const makeMat = (map: THREE.CanvasTexture) => {
-    const m = new THREE.MeshLambertMaterial({ map });
+  // Variant color tinting for authentic Drowned (aqua), Husk (desert tan), Zombie Villager (mossy brown)
+  const skinTint =
+    variant === 'drowned'
+      ? 0x62d9d0
+      : variant === 'husk'
+        ? 0xd9bf86
+        : variant === 'zombie-villager'
+          ? 0x8db87c
+          : 0xffffff;
+  const outfitTint =
+    variant === 'drowned'
+      ? 0x3b8c88
+      : variant === 'husk'
+        ? 0xb89b6a
+        : variant === 'zombie-villager'
+          ? 0x8f6b47
+          : 0xffffff;
+
+  const makeMat = (map: THREE.CanvasTexture, tint = 0xffffff) => {
+    const m = new THREE.MeshLambertMaterial({ map, color: tint });
     materials.push(m);
     return m;
   };
@@ -69,17 +87,19 @@ export function createZombieRig(scale = 1, variant: ZombieVariant = 'normal'): Z
   root.add(spine);
 
   // Body (0.50 x 0.72 x 0.28) relative to spine
-  const shirtMat = makeMat(tex.zombieShirt);
+  const shirtMat = makeMat(variant === 'zombie-villager' ? tex.villagerRobe : tex.zombieShirt, outfitTint);
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.28), shirtMat);
   body.position.set(0, 0.36, 0);
   spine.add(body);
 
   // Head pivoted at neck (y = 0.72 above spine = 1.46 world)
-  // Baby Zombies have the iconic oversized head!
+  // Baby Zombies have the iconic oversized head; Zombie Villagers have tall brow + villager nose!
   const head = new THREE.Group();
   head.position.set(0, 0.72, 0);
   if (variant === 'baby') {
     head.scale.setScalar(1.38);
+  } else if (variant === 'husk') {
+    root.scale.setScalar(scale * 1.05);
   }
   spine.add(head);
 
@@ -90,9 +110,9 @@ export function createZombieRig(scale = 1, variant: ZombieVariant = 'normal'): Z
     head.add(helmetMesh);
   }
 
-  const headSideMat = makeMat(tex.zombieHeadSide);
-  const headTopMat = makeMat(tex.zombieHeadTop);
-  const headFaceMat = makeMat(tex.zombieFaceBase);
+  const headSideMat = makeMat(tex.zombieHeadSide, skinTint);
+  const headTopMat = makeMat(tex.zombieHeadTop, skinTint);
+  const headFaceMat = makeMat(tex.zombieFaceBase, skinTint);
   const headMats = [
     headSideMat,
     headSideMat,
@@ -101,13 +121,30 @@ export function createZombieRig(scale = 1, variant: ZombieVariant = 'normal'): Z
     headFaceMat,
     headSideMat,
   ];
-  const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.52), headMats);
-  headMesh.position.y = 0.26;
+  const headMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.52, variant === 'zombie-villager' ? 0.6 : 0.52, 0.52),
+    headMats
+  );
+  headMesh.position.y = variant === 'zombie-villager' ? 0.3 : 0.26;
   headMesh.castShadow = true;
   head.add(headMesh);
 
-  // Glowing Dungeons Neon-Lime Pupils (slide smoothly inside eye sockets!)
-  const pupilMat = new THREE.MeshBasicMaterial({ color: 0xa6ff52 });
+  if (variant === 'zombie-villager') {
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.14), headSideMat);
+    nose.position.set(0, 0.2, 0.31);
+    head.add(nose);
+  }
+
+  // Glowing Pupils (aqua for Drowned, amber for Husk, red-orange for Zombie Villager, neon-lime for Zombie!)
+  const pupilColor =
+    variant === 'drowned'
+      ? 0x42fff2
+      : variant === 'husk'
+        ? 0xffcf5c
+        : variant === 'zombie-villager'
+          ? 0xff6b4a
+          : 0xa6ff52;
+  const pupilMat = new THREE.MeshBasicMaterial({ color: pupilColor });
   const pupilGeo = new THREE.BoxGeometry(0.065, 0.055, 0.02);
   const leftPupil = new THREE.Mesh(pupilGeo, pupilMat);
   leftPupil.position.set(-0.125, 0.27, 0.262);
@@ -176,8 +213,8 @@ export function createZombieRig(scale = 1, variant: ZombieVariant = 'normal'): Z
   head.add(jaw);
 
   // Multi-Jointed Arms (Shoulder -> Upper Arm -> Elbow -> Forearm)
-  const upperArmMat = makeMat(tex.zombieArm);
-  const forearmMat = makeMat(tex.zombieForearm);
+  const upperArmMat = makeMat(tex.zombieArm, outfitTint);
+  const forearmMat = makeMat(tex.zombieForearm, skinTint);
 
   const makeJointedArm = (xPos: number) => {
     const shoulder = new THREE.Group();
@@ -206,8 +243,29 @@ export function createZombieRig(scale = 1, variant: ZombieVariant = 'normal'): Z
   const rightArmRig = makeJointedArm(0.37);
   spine.add(leftArmRig.shoulder, rightArmRig.shoulder);
 
+  // Drowned signature 3D Aqua Trident in right hand!
+  if (variant === 'drowned') {
+    const trident = new THREE.Group();
+    const shaftMat = new THREE.MeshLambertMaterial({ color: 0x3ad1c9 });
+    const prongMat = new THREE.MeshBasicMaterial({ color: 0x7df9ff });
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.45), shaftMat);
+    shaft.position.z = 0.25;
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.07), shaftMat);
+    cross.position.z = 0.96;
+    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.28), prongMat);
+    p1.position.set(-0.14, 0, 1.12);
+    const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.34), prongMat);
+    p2.position.set(0, 0, 1.16);
+    const p3 = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.28), prongMat);
+    p3.position.set(0.14, 0, 1.12);
+    trident.add(shaft, cross, p1, p2, p3);
+    trident.position.set(0, -0.34, 0.1);
+    trident.rotation.x = Math.PI * 0.48;
+    rightArmRig.elbow.add(trident);
+  }
+
   // Multi-Jointed Legs (Hip -> Thigh -> Knee -> Shin)
-  const pantsMat = makeMat(tex.zombiePants);
+  const pantsMat = makeMat(tex.zombiePants, outfitTint);
   const makeJointedLeg = (xPos: number) => {
     const hip = new THREE.Group();
     hip.position.set(xPos, 0.74, 0);

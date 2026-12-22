@@ -29,11 +29,11 @@ import { soundEngine } from '../game/audio/soundEngine';
 import zombieData from '../data/mobs/zombie.json';
 
 const UPCOMING_MOBS = [
-  { id: 'zombie', name: 'Zombie', role: 'Hostile · Undead', ready: true, accent: '#9dff4d' },
-  { id: 'creeper', name: 'Creeper', role: 'Hostile · Silent Fuse', ready: false, accent: '#4ade80' },
-  { id: 'enderman', name: 'Enderman', role: 'Neutral · Eye Contact', ready: false, accent: '#c084fc' },
+  { id: 'zombie', name: 'Zombie (+3 Variants)', role: 'Hostile · Undead', ready: true, accent: '#9dff4d' },
+  { id: 'skeleton', name: 'Skeleton (+3 Variants)', role: 'Hostile · Archer', ready: true, accent: '#7dd3fc' },
+  { id: 'creeper', name: 'Creeper', role: 'Hostile · Fuse', ready: true, accent: '#4ade80' },
+  { id: 'enderman', name: 'Enderman', role: 'Neutral · Teleport', ready: true, accent: '#c084fc' },
   { id: 'wolf', name: 'Wolf', role: 'Neutral · Pack AI', ready: false, accent: '#cbd5e1' },
-  { id: 'bee', name: 'Bee', role: 'Neutral · Pollinator', ready: false, accent: '#facc15' },
 ];
 
 export function HomePage() {
@@ -206,14 +206,17 @@ export function HomePage() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-1.5">
+            <Link to="/mobs" className="mc-btn mc-btn-amber px-3 py-1.5 text-[11px]">
+              {t.nav.catalog}
+            </Link>
             <Link to="/mob/zombie/pov" className="mc-btn mc-btn-green px-3 py-1.5 text-[11px]">
-              {t.nav.pov}
+              Zombie POV
             </Link>
-            <Link to="/mob/zombie/meet" className="mc-btn mc-btn-amber px-3 py-1.5 text-[11px]">
-              {t.nav.meet}
+            <Link to="/mob/skeleton" className="mc-btn mc-btn-stone px-3 py-1.5 text-[11px]">
+              Skeleton
             </Link>
-            <Link to="/mob/zombie" className="mc-btn mc-btn-stone px-3 py-1.5 text-[11px]">
-              {t.nav.mobBook}
+            <Link to="/mob/zombie/siege" className="mc-btn mc-btn-danger px-3 py-1.5 text-[11px]">
+              {t.nav.siege}
             </Link>
             <Link to="/quiz" className="mc-btn mc-btn-stone px-3 py-1.5 text-[11px]">
               {t.nav.quiz}
@@ -318,12 +321,20 @@ export function HomePage() {
                 {t.hero.ctaMeet}
               </Link>
               <Link
-                to="/mob/zombie"
+                to="/mob/zombie/siege"
+                onClick={() => soundEngine.playZombieGroan(0.75)}
+                className="mc-btn mc-btn-danger px-4 py-3 text-xs sm:text-sm"
+              >
+                <Skull className="w-4 h-4" />
+                {t.nav.siege}
+              </Link>
+              <Link
+                to="/mobs"
                 onClick={() => soundEngine.playClick()}
                 className="mc-btn mc-btn-stone px-4 py-3 text-xs sm:text-sm"
               >
                 <BookOpen className="w-4 h-4" />
-                {t.hero.ctaBook}
+                {t.nav.catalog}
               </Link>
             </div>
           </div>
@@ -464,20 +475,33 @@ export function HomePage() {
                   style={{ width: `${factPercent}%` }}
                 />
               </div>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {UPCOMING_MOBS.map((m) => (
-                  <span
-                    key={m.id}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-pixel-ui border ${
-                      m.ready
-                        ? 'bg-[#19301e] border-[#9dff4d] text-[#d6ffba]'
-                        : 'bg-[#111321] border-[#2c314a] text-[#7c88a6]'
-                    }`}
-                  >
-                    {!m.ready && <Lock className="w-3 h-3" />}
-                    {m.name}
-                  </span>
-                ))}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {UPCOMING_MOBS.map((m) =>
+                  m.ready ? (
+                    <Link
+                      key={m.id}
+                      to={`/mob/${m.id}`}
+                      onClick={() => soundEngine.playClick()}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-pixel-ui border bg-[#19301e] border-[#9dff4d] text-[#d6ffba] hover:brightness-115"
+                    >
+                      {m.name} (Playable!)
+                    </Link>
+                  ) : (
+                    <span
+                      key={m.id}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-pixel-ui border bg-[#111321] border-[#2c314a] text-[#7c88a6]"
+                    >
+                      <Lock className="w-3 h-3" />
+                      {m.name}
+                    </span>
+                  )
+                )}
+                <Link
+                  to="/mobs"
+                  className="ml-auto font-pixel-ui text-[11px] text-[#ffd479] hover:underline"
+                >
+                  Open Full Catalog →
+                </Link>
               </div>
             </div>
           </div>
@@ -494,11 +518,11 @@ export function HomePage() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Link
               to="/mob/zombie/pov"
               onClick={() => soundEngine.playZombieGroan()}
-              className="dungeons-card-zombie p-6 space-y-3 hover:brightness-110 transition group"
+              className="dungeons-card-zombie p-5 space-y-3 hover:brightness-110 transition group"
             >
               <div className="font-pixel-ui text-sm text-[#9dff4d] flex items-center gap-2 group-hover:underline">
                 <Eye className="w-5 h-5" /> {t.modes.povTitle}
@@ -509,12 +533,23 @@ export function HomePage() {
             <Link
               to="/mob/zombie/meet"
               onClick={() => soundEngine.playSwordSwing()}
-              className="dungeons-card p-6 space-y-3 hover:border-[#e8a848] transition group"
+              className="dungeons-card p-5 space-y-3 hover:border-[#e8a848] transition group"
             >
               <div className="font-pixel-ui text-sm text-[#ffd479] flex items-center gap-2 group-hover:underline">
                 <Swords className="w-5 h-5" /> {t.modes.meetTitle}
               </div>
               <p className="text-sm text-[#c6d2e8]">{t.modes.meetDesc}</p>
+            </Link>
+
+            <Link
+              to="/mob/zombie/siege"
+              onClick={() => soundEngine.playZombieGroan(0.72)}
+              className="dungeons-card border-[#ff5959]/45 p-5 space-y-3 hover:border-[#ff7b7b] transition group"
+            >
+              <div className="font-pixel-ui text-sm text-[#ff8282] flex items-center gap-2 group-hover:underline">
+                <Skull className="w-5 h-5" /> {t.modes.siegeTitle}
+              </div>
+              <p className="text-sm text-[#e8d2d2]">{t.modes.siegeDesc}</p>
             </Link>
           </div>
 
@@ -590,6 +625,15 @@ export function HomePage() {
             >
               <Swords className="w-4 h-4" />
               {lang === 'id' ? 'Lawan Balik (Temui Zombi)' : 'Fight Back (Meet Zombie)'}
+            </Link>
+
+            <Link
+              to="/mob/zombie/siege"
+              onClick={() => soundEngine.playZombieGroan(0.75)}
+              className="mc-btn mc-btn-danger py-3.5 px-4 text-xs sm:text-sm sm:col-span-2"
+            >
+              <Skull className="w-4 h-4" />
+              {t.modes.siegeTitle}
             </Link>
 
             <Link

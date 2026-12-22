@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Brain, Check, Copy, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
 import { Layout } from '../components/Layout';
-import zombieData from '../data/mobs/zombie.json';
+import { QUIZ_MOBS, QuizMobId } from '../data/mobs/catalog';
 import { useGameStore } from '../store/gameStore';
 import { useTranslation } from '../i18n/useTranslation';
 import { soundEngine } from '../game/audio/soundEngine';
@@ -23,14 +23,25 @@ export function QuizPage() {
   const [mobdleGuesses, setMobdleGuesses] = useState<string[]>([]);
   const [mobdleWon, setMobdleWon] = useState(false);
 
-  // Quiz State
+  // Quiz State (supports Zombie, Skeleton, Creeper & Enderman!)
+  const [quizMob, setQuizMob] = useState<QuizMobId>('zombie');
   const [qIdx, setQIdx] = useState(0);
   const [selectedOpt, setSelectedOpt] = useState<number | null>(null);
   const [results, setResults] = useState<boolean[]>([]);
   const [copied, setCopied] = useState(false);
 
-  const currentQ = zombieData.quiz[qIdx];
-  const quizDone = results.length === zombieData.quiz.length;
+  const activeMobData = QUIZ_MOBS[quizMob];
+  const currentQ = activeMobData.quiz[qIdx];
+  const quizDone = results.length === activeMobData.quiz.length;
+
+  const switchQuizMob = (m: QuizMobId) => {
+    soundEngine.playClick();
+    setQuizMob(m);
+    setQIdx(0);
+    setSelectedOpt(null);
+    setResults([]);
+    setCopied(false);
+  };
 
   const handleMobdleGuess = (mob: string) => {
     if (mobdleWon || mobdleGuesses.includes(mob)) return;
@@ -61,7 +72,7 @@ export function QuizPage() {
   const nextQuestion = () => {
     soundEngine.playClick();
     setSelectedOpt(null);
-    if (qIdx + 1 < zombieData.quiz.length) {
+    if (qIdx + 1 < activeMobData.quiz.length) {
       setQIdx(qIdx + 1);
     }
   };
@@ -76,7 +87,7 @@ export function QuizPage() {
 
   const score = results.filter(Boolean).length;
   const emojiBar = results.map((ok) => (ok ? '🟩' : '⬛')).join('');
-  const shareText = `Mob — Zombie Quiz ${score}/${zombieData.quiz.length}\n${emojiBar}\nPlay as the Zombie: https://mob.my.id`;
+  const shareText = `Mob — ${activeMobData.name} Quiz ${score}/${activeMobData.quiz.length}\n${emojiBar}\nPlay: https://mob.my.id/mob/${quizMob}`;
 
   const copyShare = async () => {
     try {
@@ -178,15 +189,38 @@ export function QuizPage() {
           </div>
         </section>
 
-        {/* 5-QUESTION ZOMBIE FUN-FACT QUIZ */}
+        {/* 5-QUESTION MULTI-MOB FUN-FACT QUIZ */}
         <section className="mc-panel p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-pixel-title text-sm sm:text-base text-[#a8ff60] flex items-center gap-2">
-              <Brain className="w-5 h-5" /> ZOMBIE FUN-FACT QUIZ
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-pixel-title text-sm sm:text-base text-[#a8ff60] flex items-center gap-2">
+                <Brain className="w-5 h-5" /> {activeMobData.name.toUpperCase()} QUIZ
+              </h2>
+              <div className="flex flex-wrap gap-1.5 ml-1">
+                {(
+                  [
+                    { id: 'zombie', label: 'Zombie' },
+                    { id: 'skeleton', label: 'Skeleton' },
+                    { id: 'creeper', label: 'Creeper' },
+                    { id: 'enderman', label: 'Enderman' },
+                    { id: 'friendly', label: 'Village & Animals' },
+                  ] as const
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    onClick={() => switchQuizMob(m.id)}
+                    className={`mc-btn px-2.5 py-1 text-[10px] ${
+                      quizMob === m.id ? 'mc-btn-green' : 'mc-btn-stone'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <span className="font-pixel-ui text-xs text-[#ffd866]">
-              {Math.min(results.length + (quizDone ? 0 : 1), zombieData.quiz.length)} /{' '}
-              {zombieData.quiz.length}
+              {Math.min(results.length + (quizDone ? 0 : 1), activeMobData.quiz.length)} /{' '}
+              {activeMobData.quiz.length}
             </span>
           </div>
 
@@ -225,7 +259,7 @@ export function QuizPage() {
                   <p className="text-lg text-[#d6ebd1] flex-1">
                     {lang === 'id' ? currentQ.explanationId : currentQ.explanation}
                   </p>
-                  {qIdx + 1 < zombieData.quiz.length && (
+                  {qIdx + 1 < activeMobData.quiz.length && (
                     <button onClick={nextQuestion} className="mc-btn mc-btn-green px-4 py-2 text-xs">
                       Next Question →
                     </button>
@@ -236,13 +270,13 @@ export function QuizPage() {
           ) : (
             <div className="bg-[#121a13] border-2 border-[#4ea832] p-6 text-center space-y-4">
               <div className="font-pixel-title text-xl text-[#a8ff60]">
-                SCORE: {score} / {zombieData.quiz.length}
+                SCORE: {score} / {activeMobData.quiz.length}
               </div>
               <div className="text-3xl tracking-widest">{emojiBar}</div>
               <p className="text-lg text-[#cde3c8]">
-                {score === zombieData.quiz.length
-                  ? 'Certified Undead Scholar! Every Mob Dex fact from the quiz is now unlocked.'
-                  : 'Nice run! Play Zombie POV & Meet Mode to discover even more secrets.'}
+                {score === activeMobData.quiz.length
+                  ? `Certified ${activeMobData.name} Scholar! Every Mob Dex fact from the quiz is now unlocked.`
+                  : 'Nice run! Play POV & Meet modes to discover even more secrets.'}
               </p>
               <div className="flex flex-wrap justify-center gap-3">
                 <button onClick={copyShare} className="mc-btn mc-btn-green px-4 py-2.5 text-xs">

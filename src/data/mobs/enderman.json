@@ -1,0 +1,145 @@
+{
+  "id": "enderman",
+  "name": "Enderman",
+  "nameId": "Enderman",
+  "type": "neutral",
+  "category": "ender",
+  "dimension": "end",
+  "biomes": ["The End", "Warped Forest (Nether)", "Overworld Night"],
+  "stats": {
+    "health": 40,
+    "armor": 0,
+    "speed": 0.3,
+    "eyeHeight": 2.55,
+    "height": 2.9,
+    "attackDamage": 7,
+    "detectionRange": 64
+  },
+  "drops": [
+    { "item": "Ender Pearl", "chance": "0-1 (common)" },
+    { "item": "Held Block", "chance": "100% if carrying a block" }
+  ],
+  "funFacts": [
+    {
+      "id": "enderman-eye-contact",
+      "title": "Never Stare at Their Eyes",
+      "titleId": "Jangan Tatap Matanya",
+      "text": "Endermen stay completely neutral until your crosshair looks directly at their face from up to 64 blocks away!",
+      "textId": "Enderman tetap tenang sampai kursor/tatapanmu mengarah langsung ke wajahnya dari jarak hingga 64 blok!",
+      "unlockHint": "Stare directly at an Enderman in Meet the Enderman mode.",
+      "unlockHintId": "Tatap langsung wajah Enderman di mode Temui Enderman."
+    },
+    {
+      "id": "enderman-pumpkin",
+      "title": "Carved Pumpkin Disguise",
+      "titleId": "Penyamaran Labu Ukir",
+      "text": "Wearing a Carved Pumpkin on your head lets you stare straight into an Enderman's eyes without provoking it!",
+      "textId": "Memakai Carved Pumpkin di kepala membuatmu bisa menatap mata Enderman tanpa membuatnya marah!",
+      "unlockHint": "Put on the Carved Pumpkin (Slot 1) in Meet the Enderman mode.",
+      "unlockHintId": "Pakai Labu Ukir (Slot 1) di mode Temui Enderman."
+    },
+    {
+      "id": "enderman-water",
+      "title": "Water & Rain Hurt Them",
+      "titleId": "Air & Hujan Melukai Mereka",
+      "text": "Contact with water or rain damages Endermen and makes them immediately teleport away in panic!",
+      "textId": "Terkena air atau hujan langsung melukai Enderman dan membuatnya seketika berteleportasi menjauh!",
+      "unlockHint": "Splash Water (Slot 2) on an Enderman or touch the well in POV mode.",
+      "unlockHintId": "Siram Air (Slot 2) ke Enderman atau sentuh sumur di mode POV."
+    },
+    {
+      "id": "enderman-height",
+      "title": "Too Tall for 2-Block Roofs",
+      "titleId": "Terlalu Tinggi untuk Atap 2 Blok",
+      "text": "At 2.9 blocks tall, Endermen cannot walk underneath a 2-block-high ceiling — a classic safe spot!",
+      "textId": "Dengan tinggi 2,9 blok, Enderman tidak bisa masuk ke bawah atap setinggi 2 blok — tempat berlindung klasik!",
+      "unlockHint": "Play Enderman POV mode at towering 2.55m eye height.",
+      "unlockHintId": "Mainkan mode POV Enderman dengan tinggi mata 2,55m."
+    },
+    {
+      "id": "enderman-arrows",
+      "title": "Dodges Every Projectile",
+      "titleId": "Menghindari Semua Panah",
+      "text": "You can almost never shoot an Enderman with a bow — it teleports out of the way right before the arrow hits!",
+      "textId": "Enderman hampir mustahil dipanah — ia langsung berteleportasi tepat sebelum panah mengenai tubuhnya!",
+      "unlockHint": "Answer correctly in the Enderman Quiz.",
+      "unlockHintId": "Jawab dengan benar di Kuis Enderman."
+    },
+    {
+      "id": "enderman-blocks",
+      "title": "Block-Stealing Habit",
+      "titleId": "Suka Mencuri Blok",
+      "text": "Endermen casually pick up natural blocks like Grass, Dirt, Sand, Flowers, and Pumpkins and place them elsewhere.",
+      "textId": "Enderman sering mengangkat blok alami seperti Rumput, Tanah, Pasir, Bunga, dan Labu lalu memindahkannya.",
+      "unlockHint": "Steal 3 blocks in Enderman POV mode.",
+      "unlockHintId": "Curi 3 blok di mode POV Enderman."
+    }
+  ],
+  "quiz": [
+    {
+      "id": "eq1",
+      "question": "How tall is an Enderman, making it unable to enter 2-block doorways?",
+      "questionId": "Berapa tinggi Enderman hingga tidak bisa masuk pintu setinggi 2 blok?",
+      "options": ["1.95 blocks", "2.4 blocks", "2.9 blocks", "4.0 blocks"],
+      "optionsId": ["1,95 blok", "2,4 blok", "2,9 blok", "4,0 blok"],
+      "answerIndex": 2,
+      "factId": "enderman-height",
+      "explanation": "Endermen stand 2.9 blocks tall — ducking under a 2-block roof keeps you completely out of reach!",
+      "explanationId": "Enderman setinggi 2,9 blok — bersembunyi di bawah atap 2 blok membuatmu aman!"
+    },
+    {
+      "id": "eq2",
+      "question": "What headgear lets you look directly at an Enderman without angering it?",
+      "questionId": "Pelindung kepala apa yang membuatmu aman menatap mata Enderman?",
+      "options": ["Iron Helmet", "Carved Pumpkin", "Turtle Shell", "Leather Cap"],
+      "optionsId": ["Helm Besi", "Carved Pumpkin (Labu Ukir)", "Cangkang Penyu", "Topi Kulit"],
+      "answerIndex": 1,
+      "factId": "enderman-pumpkin",
+      "explanation": "A Carved Pumpkin hides your gaze so Endermen stay calm even when you stare right at them!",
+      "explanationId": "Carved Pumpkin menyembunyikan tatapanmu sehingga Enderman tetap tenang!"
+    },
+    {
+      "id": "eq3",
+      "question": "What happens if you try to shoot an Enderman with a bow and arrow?",
+      "questionId": "Apa yang terjadi jika kamu mencoba memanah Enderman?",
+      "options": [
+        "It takes double damage",
+        "It teleports out of the way before impact",
+        "It catches the arrow and throws it back",
+        "It drops an Ender Pearl immediately"
+      ],
+      "optionsId": [
+        "Terkena damage 2× lipat",
+        "Ia berteleportasi menghindar tepat sebelum kena",
+        "Menangkap panah dan melempar balik",
+        "Langsung menjatuhkan Ender Pearl"
+      ],
+      "answerIndex": 1,
+      "factId": "enderman-arrows",
+      "explanation": "Endermen instinctively teleport away from arrows and tridents right before contact!",
+      "explanationId": "Enderman secara refleks berteleportasi menghindari panah tepat sebelum mengenai tubuhnya!"
+    },
+    {
+      "id": "eq4",
+      "question": "Which substance damages Endermen and makes them teleport away in panic?",
+      "questionId": "Zat apa yang melukai Enderman dan membuatnya kabur berteleportasi?",
+      "options": ["Lava", "Water & Rain", "Snowballs", "Torches"],
+      "optionsId": ["Lava", "Air & Hujan", "Bola Salju", "Obor"],
+      "answerIndex": 1,
+      "factId": "enderman-water",
+      "explanation": "Water and rain burn Endermen — pouring a Water Bucket at your feet is the best defense!",
+      "explanationId": "Air dan hujan melukai Enderman — menuang Ember Air di kakimu adalah pertahanan terbaik!"
+    },
+    {
+      "id": "eq5",
+      "question": "How much health does an Enderman have?",
+      "questionId": "Berapa total HP (nyawa) seekor Enderman?",
+      "options": ["20 HP (10 hearts)", "30 HP (15 hearts)", "40 HP (20 hearts)", "60 HP (30 hearts)"],
+      "optionsId": ["20 HP (10 hati)", "30 HP (15 hati)", "40 HP (20 hati)", "60 HP (30 hati)"],
+      "answerIndex": 2,
+      "factId": "enderman-eye-contact",
+      "explanation": "Endermen have 40 HP (20 full hearts) — double the health of Zombies, Skeletons, and Creepers!",
+      "explanationId": "Enderman punya 40 HP (20 hati) — dua kali lipat HP Zombi, Skeleton, dan Creeper!"
+    }
+  ]
+}

@@ -1,9 +1,11 @@
 {
   "nav": {
     "home": "Home",
+    "catalog": "Mob Catalog",
     "mobBook": "Mob Book",
     "pov": "Become Zombie",
     "meet": "Meet Zombie",
+    "siege": "Zombie vs Player",
     "quiz": "Quiz & Mobdle",
     "about": "About"
   },
@@ -25,7 +27,9 @@
     "povTitle": "Become the Mob (POV)",
     "povDesc": "First-person Zombie eyes & outstretched arms. Stick to tree shadows during dawn, bash the wooden door, and tag the Villager!",
     "meetTitle": "Meet the Mob (Player)",
-    "meetDesc": "Enter the 32×32 village arena with a 5-slot hotbar: swing your sword, flip sunrise, build doors, or cure a Zombie!",
+    "meetDesc": "Enter the 32×32 village arena with a 7-slot hotbar: jump-crit with your sword, flip sunrise, or cure a Zombie!",
+    "siegeTitle": "Zombie vs Player (Horde Siege)",
+    "siegeDesc": "A massive horde of 11–18 Zombies swarms the village! Hide inside the cottage (C), barricade the wooden door, toss Decoy Bells & survive the waves!",
     "bookTitle": "Zombie Mob Book",
     "bookDesc": "Rotate the original 3D Zombie model, inspect stats & drops, toggle Zombie Senses, and track your Mob Dex.",
     "quizTitle": "Quiz & Mini Mobdle",

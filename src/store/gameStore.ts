@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import zombieData from '../data/mobs/zombie.json';
+import { ALL_FACTS } from '../data/mobs/catalog';
 
 export interface ToastNotice {
   id: string;
@@ -62,7 +62,7 @@ export const useGameStore = create<GameState>()(
       unlockFact: (factId) => {
         const state = get();
         if (state.unlockedFacts.includes(factId)) return;
-        const fact = zombieData.funFacts.find((f) => f.id === factId);
+        const fact = ALL_FACTS.find((f) => f.id === factId);
         const nextFacts = [...state.unlockedFacts, factId];
         set({ unlockedFacts: nextFacts });
         if (fact) {

@@ -46,7 +46,7 @@ interface RadarState {
   helmetTaken: boolean;
 }
 
-export function PovGamePage() {
+export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drowned' | 'husk' | 'zombie-villager' }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const { lang } = useTranslation();
   const unlockFact = useGameStore((s) => s.unlockFact);
@@ -290,8 +290,9 @@ export function PovGamePage() {
 
     // UPGRADED MULTI-JOINTED FIRST-PERSON ZOMBIE ARMS attached to camera (fast Lambert)
     const armsGroup = new THREE.Group();
-    const fpArmMat = new THREE.MeshLambertMaterial({ map: tex.zombieForearm });
-    const fpSleeveMat = new THREE.MeshLambertMaterial({ map: tex.zombieArm });
+    const armTint = variant === 'drowned' ? 0x62e6dc : variant === 'husk' ? 0xd9bf86 : variant === 'zombie-villager' ? 0x8db87c : 0xffffff;
+    const fpArmMat = new THREE.MeshLambertMaterial({ map: tex.zombieForearm, color: armTint });
+    const fpSleeveMat = new THREE.MeshLambertMaterial({ map: tex.zombieArm, color: armTint });
 
     const makeFpArm = (side: -1 | 1) => {
       const shoulder = new THREE.Group();
@@ -649,9 +650,11 @@ export function PovGamePage() {
         fpArmMat.emissive.setHex(curDrownedBuff > 0 ? 0x168a8a : 0x000000);
         fpArmMat.emissiveIntensity = curDrownedBuff > 0 ? 0.65 : 0;
 
-        // Sunlight / Shade / Helmet Burn Mechanics!
-        const shaded = isMidnight || arena.isShadedAt(pos.x, pos.y, pos.z);
+        // Sunlight / Shade / Helmet Burn Mechanics! (Husk is 100% SUNPROOF!)
+        const shaded = variant === 'husk' || isMidnight || arena.isShadedAt(pos.x, pos.y, pos.z);
         setInShade(shaded);
+        if (variant === 'husk' && !isMidnight) unlockFact('husk-sunproof');
+        if (variant === 'drowned') unlockFact('drowned-transform');
 
         if (!shaded) {
           if (curHelmet > 0) {
@@ -823,8 +826,8 @@ export function PovGamePage() {
         {/* Top mission bar */}
         <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#1b3620] border border-[#9dff4d] font-pixel-ui text-[11px] text-[#b4ff69]">
-              ZOMBIE POV · {sunPreset.toUpperCase()}
+            <span className="px-2 py-0.5 bg-[#1b3620] border border-[#9dff4d] font-pixel-ui text-[11px] text-[#b4ff69] uppercase">
+              {variant === 'normal' ? 'ZOMBIE' : variant} POV · {sunPreset}
             </span>
             <span className="text-sm sm:text-base text-[#e0f2dc] leading-tight">{hintText}</span>
           </div>

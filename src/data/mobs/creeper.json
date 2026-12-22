@@ -1,0 +1,136 @@
+{
+  "id": "creeper",
+  "name": "Creeper",
+  "nameId": "Creeper",
+  "type": "hostile",
+  "category": "monster",
+  "dimension": "overworld",
+  "biomes": ["All Overworld Surface Biomes", "Dark Caves", "Forests & Plains"],
+  "stats": {
+    "health": 20,
+    "armor": 0,
+    "speed": 0.25,
+    "eyeHeight": 1.5,
+    "height": 1.7,
+    "attackDamage": 43,
+    "detectionRange": 16
+  },
+  "drops": [
+    { "item": "Gunpowder", "chance": "0-2 (common)" },
+    { "item": "Music Disc", "chance": "100% if killed by Skeleton arrow" },
+    { "item": "Creeper Head", "chance": "If killed by Charged Creeper" }
+  ],
+  "funFacts": [
+    {
+      "id": "creeper-pig-bug",
+      "title": "Born From a Coding Bug",
+      "titleId": "Lahir dari Bug Kode",
+      "text": "The Creeper was accidentally created in 2009 when a pig model's height and length were swapped in code!",
+      "textId": "Creeper tercipta secara tidak sengaja pada 2009 saat tinggi dan panjang model babi tertukar di kode!",
+      "unlockHint": "Answer correctly in the Creeper Quiz or reveal in Mob Book.",
+      "unlockHintId": "Jawab di Kuis Creeper atau buka di Buku Mob."
+    },
+    {
+      "id": "creeper-cats",
+      "title": "Terrified of Cats & Ocelots",
+      "titleId": "Takut pada Kucing & Ocelot",
+      "text": "Creepers flee rapidly from Cats and Ocelots and won't approach within 6 blocks of them — even mid-chase!",
+      "textId": "Creeper langsung kabur dari Kucing dan Ocelot serta tidak mau mendekat dalam jarak 6 blok!",
+      "unlockHint": "Summon a Cat (Slot 2) in Meet the Creeper mode.",
+      "unlockHintId": "Panggil Kucing (Slot 2) di mode Temui Creeper."
+    },
+    {
+      "id": "creeper-charged",
+      "title": "Lightning Makes Charged Creepers",
+      "titleId": "Petir Menciptakan Charged Creeper",
+      "text": "When lightning strikes within 4 blocks of a Creeper, it gains a glowing cyan aura and double blast power!",
+      "textId": "Saat petir menyambar dalam jarak 4 blok, Creeper mendapat aura biru menyala dan ledakan 2× lebih besar!",
+      "unlockHint": "Use the Lightning Rod (Slot 4) on a Creeper in Meet mode.",
+      "unlockHintId": "Gunakan Penangkal Petir (Slot 4) pada Creeper di mode Meet."
+    },
+    {
+      "id": "creeper-silent",
+      "title": "Silent Stalker Footsteps",
+      "titleId": "Langkah Kaki Tanpa Suara",
+      "text": "Creepers make no idle groans or loud footsteps — the first sound you hear is their dreaded 1.5-second fuse hiss!",
+      "textId": "Creeper tidak mengeluarkan suara geraman — suara pertama yang terdengar adalah desisan sumbu 1,5 detik!",
+      "unlockHint": "Detonate your fuse near the target in Creeper POV mode.",
+      "unlockHintId": "Ledakkan sumbumu dekat target di mode POV Creeper."
+    },
+    {
+      "id": "creeper-flint",
+      "title": "Ignitable with Flint & Steel",
+      "titleId": "Bisa Dinyalakan dengan Flint & Steel",
+      "text": "Right-clicking a Creeper with Flint and Steel forces it to swell and explode immediately without backing down!",
+      "textId": "Menggunakan Flint & Steel pada Creeper memaksanya langsung membengkak dan meledak!",
+      "unlockHint": "Use Flint & Steel (Slot 3) in Meet the Creeper mode.",
+      "unlockHintId": "Gunakan Flint & Steel (Slot 3) di mode Meet Creeper."
+    },
+    {
+      "id": "creeper-sunproof",
+      "title": "Does Not Burn in Daylight",
+      "titleId": "Tidak Terbakar di Siang Hari",
+      "text": "Unlike Zombies and Skeletons, Creepers are not undead — so they survive broad daylight and ambush you at noon!",
+      "textId": "Berbeda dari Zombi dan Skeleton, Creeper bukan undead — mereka tetap berkeliaran di siang hari!",
+      "unlockHint": "Answer correctly in the Creeper Quiz.",
+      "unlockHintId": "Jawab dengan benar di Kuis Creeper."
+    }
+  ],
+  "quiz": [
+    {
+      "id": "cq1",
+      "question": "Which animal model bug accidentally created the Creeper?",
+      "questionId": "Bug model hewan apa yang secara tidak sengaja menciptakan Creeper?",
+      "options": ["Cow", "Pig", "Sheep", "Chicken"],
+      "optionsId": ["Sapi", "Babi (Pig)", "Domba", "Ayam"],
+      "answerIndex": 1,
+      "factId": "creeper-pig-bug",
+      "explanation": "Swapping the height and length of a Pig model produced the iconic tall, four-legged Creeper!",
+      "explanationId": "Menukar tinggi dan panjang model babi menghasilkan bentuk Creeper berkaki empat yang ikonik!"
+    },
+    {
+      "id": "cq2",
+      "question": "Which mob scares Creepers away on sight?",
+      "questionId": "Mob mana yang langsung membuat Creeper ketakutan dan kabur?",
+      "options": ["Wolf", "Cat / Ocelot", "Iron Golem", "Bee"],
+      "optionsId": ["Serigala", "Kucing / Ocelot", "Iron Golem", "Lebah"],
+      "answerIndex": 1,
+      "factId": "creeper-cats",
+      "explanation": "Creepers avoid Cats and Ocelots at all costs — keeping a tamed Cat at your door protects your base!",
+      "explanationId": "Creeper selalu menjauhi Kucing dan Ocelot — menaruh Kucing di pintu rumah sangat ampuh!"
+    },
+    {
+      "id": "cq3",
+      "question": "What transforms a regular Creeper into a Charged Creeper?",
+      "questionId": "Apa yang mengubah Creeper biasa menjadi Charged Creeper?",
+      "options": ["Falling into lava", "Being struck by lightning", "Standing in rain", "Eating Gunpowder"],
+      "optionsId": ["Jatuh ke lava", "Tersambar petir", "Kehujanan", "Memakan Gunpowder"],
+      "answerIndex": 1,
+      "factId": "creeper-charged",
+      "explanation": "Lightning charges the Creeper with a glowing cyan aura and a massive blast that drops mob heads!",
+      "explanationId": "Petir memberi Creeper aura biru menyala dan ledakan raksasa yang menjatuhkan kepala mob!"
+    },
+    {
+      "id": "cq4",
+      "question": "Does a Creeper burn when the sun comes up?",
+      "questionId": "Apakah Creeper terbakar saat matahari terbit?",
+      "options": ["Yes, immediately", "Only in Deserts", "No, Creepers are not undead", "Only if Charged"],
+      "optionsId": ["Ya, langsung terbakar", "Hanya di Gurun", "Tidak, Creeper bukan undead", "Hanya saat Charged"],
+      "answerIndex": 2,
+      "factId": "creeper-sunproof",
+      "explanation": "Creepers survive full daylight — making morning strolls outside your base dangerous!",
+      "explanationId": "Creeper bertahan di siang hari penuh — hati-hati saat keluar rumah di pagi hari!"
+    },
+    {
+      "id": "cq5",
+      "question": "How long is a Creeper's fuse countdown before it explodes?",
+      "questionId": "Berapa lama waktu sumbu Creeper sebelum meledak?",
+      "options": ["0.5 seconds", "1.5 seconds", "4 seconds", "6 seconds"],
+      "optionsId": ["0,5 detik", "1,5 detik", "4 detik", "6 detik"],
+      "answerIndex": 1,
+      "factId": "creeper-silent",
+      "explanation": "Once triggered, a Creeper swells and hisses for 1.5 seconds unless you step back more than 7 blocks!",
+      "explanationId": "Saat terpicu, Creeper mendesis 1,5 detik kecuali kamu mundur lebih dari 7 blok!"
+    }
+  ]
+}

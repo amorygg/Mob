@@ -75,6 +75,11 @@ export interface VoxelTextureSet {
   // Villager skin parts
   villagerFace: THREE.CanvasTexture;
   villagerRobe: THREE.CanvasTexture;
+  // Original Skeleton bone textures
+  skeletonFace: THREE.CanvasTexture;
+  skeletonSkullSide: THREE.CanvasTexture;
+  skeletonRibs: THREE.CanvasTexture;
+  skeletonBone: THREE.CanvasTexture;
 }
 
 let cachedSet: VoxelTextureSet | null = null;
@@ -360,6 +365,58 @@ export function getVoxelTextures(): VoxelTextureSet {
     ctx.fillRect(0, 10, 16, 2);
   });
 
+  // Original Dungeons-styled Skeleton Skull & Ribcage textures
+  const skeletonFace = makePixelTexture(16, 401, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#cfd7e0', '#dce3eb', '#bfc8d1', '#e4eaf0']);
+    // Subtle bone forehead crack (original character detail!)
+    ctx.fillStyle = '#5c6670';
+    ctx.fillRect(10, 2, 1, 3);
+    ctx.fillRect(11, 4, 2, 1);
+    // Deep hollow eye sockets
+    ctx.fillStyle = '#11141c';
+    ctx.fillRect(2, 6, 4, 3);
+    ctx.fillRect(10, 6, 4, 3);
+    // Hollow nasal cavity
+    ctx.fillStyle = '#252a36';
+    ctx.fillRect(7, 9, 2, 2);
+    // Dark bony grin with teeth bars
+    ctx.fillStyle = '#181c26';
+    ctx.fillRect(3, 12, 10, 2);
+    ctx.fillStyle = '#dce3eb';
+    ctx.fillRect(5, 12, 1, 2);
+    ctx.fillRect(8, 12, 1, 2);
+    ctx.fillRect(11, 12, 1, 2);
+  });
+
+  const skeletonSkullSide = makePixelTexture(16, 402, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#c4cdd6', '#cfd7e0', '#b5bec7', '#d8e0e8']);
+    ctx.fillStyle = '#8b95a1';
+    ctx.fillRect(0, 12, 16, 4);
+  });
+
+  const skeletonRibs = makePixelTexture(16, 403, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#1a1e29', '#141720']);
+    // Vertical spine + crisp horizontal rib bars!
+    ctx.fillStyle = '#cfd7e0';
+    ctx.fillRect(7, 0, 2, 16);
+    for (const ry of [2, 5, 8, 11]) {
+      ctx.fillStyle = '#dce3eb';
+      ctx.fillRect(2, ry, 12, 2);
+      ctx.fillStyle = '#9aa4b0';
+      ctx.fillRect(2, ry + 1, 12, 1);
+    }
+    // Pelvis band at bottom
+    ctx.fillStyle = '#bfc8d1';
+    ctx.fillRect(3, 14, 10, 2);
+  });
+
+  const skeletonBone = makePixelTexture(16, 404, (ctx, rand) => {
+    fillNoise(ctx, rand, ['#cfd7e0', '#dce3eb', '#bfc8d1', '#b4bdc7']);
+    ctx.fillStyle = '#8d96a1';
+    ctx.fillRect(0, 0, 2, 16);
+    ctx.fillRect(14, 0, 2, 16);
+  });
+
   cachedSet = {
     grassTop,
     grassSide,
@@ -385,6 +442,10 @@ export function getVoxelTextures(): VoxelTextureSet {
     zombieForearm,
     villagerFace,
     villagerRobe,
+    skeletonFace,
+    skeletonSkullSide,
+    skeletonRibs,
+    skeletonBone,
   };
 
   return cachedSet;

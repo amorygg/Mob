@@ -44,7 +44,7 @@ const HOTBAR_ITEMS = [
   { slot: 7, id: 'flesh', name: 'Rotten Flesh', nameId: 'Daging Busuk', icon: Drumstick, color: '#b55d4a' },
 ] as const;
 
-export function MeetGamePage() {
+export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: ZombieVariant }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const { lang } = useTranslation();
   const unlockFact = useGameStore((s) => s.unlockFact);
@@ -263,10 +263,16 @@ export function MeetGamePage() {
       setActiveZombiesCount(zombies.filter((z) => z.state === 'chase').length);
     };
 
-    // Start arena with all 3 iconic variants: Regular, Baby, and Armored Helmet Zombie!
-    spawnZombieActor('normal', new THREE.Vector3(10.5, 2.0, 23.5));
-    spawnZombieActor('helmet', new THREE.Vector3(21.5, 2.0, 23.5));
-    spawnZombieActor('baby', new THREE.Vector3(16.0, 2.0, 26.0));
+    // Start arena with chosen variant (or the 3 classic Zombie variants for default Zombie!)
+    if (defaultVariant === 'normal') {
+      spawnZombieActor('normal', new THREE.Vector3(10.5, 2.0, 23.5));
+      spawnZombieActor('helmet', new THREE.Vector3(21.5, 2.0, 23.5));
+      spawnZombieActor('baby', new THREE.Vector3(16.0, 2.0, 26.0));
+    } else {
+      spawnZombieActor(defaultVariant, new THREE.Vector3(10.5, 2.0, 23.5));
+      spawnZombieActor(defaultVariant, new THREE.Vector3(21.5, 2.0, 23.5));
+      spawnZombieActor(defaultVariant, new THREE.Vector3(16.0, 2.0, 26.0));
+    }
 
     // Smooth Player FPS State
     const pos = arena.playerStart.clone();
@@ -666,8 +672,8 @@ export function MeetGamePage() {
             z.rig.setHurtFlash(false);
           }
 
-          // Sunlight vs Helmet vs Shade!
-          const shaded = arena.isShadedAt(z.pos.x, z.pos.y, z.pos.z);
+          // Sunlight vs Helmet vs Shade! (Husks NEVER burn in sunlight!)
+          const shaded = z.variant === 'husk' || arena.isShadedAt(z.pos.x, z.pos.y, z.pos.z);
           let isBurning = false;
           if (dayRef.current && !shaded) {
             if (z.helmetDur > 0) {
