@@ -259,65 +259,28 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
             ? 0x8f969c
             : mobId === 'witch' || mobId === 'wandering-trader'
               ? 0xc99c77
-              : mobId === 'snow-golem'
-                ? 0xd9731a
-                : mobId === 'phantom'
-                  ? 0x3b4d78
-                  : mobId === 'shulker'
-                    ? 0xe8dfa8
-                    : mobId === 'ravager'
-                      ? 0x5c6470
-                      : mobId === 'vex'
-                        ? 0x8d9eb5
-                        : mobId === 'slime'
-                          ? 0x62d65c
-                          : cfg.primary;
+              : mobId === 'piglin' || mobId === 'piglin-brute' || mobId === 'zombified-piglin'
+                ? 0xe8a88a
+                : mobId === 'snow-golem'
+                  ? 0xd9731a
+                  : mobId === 'phantom'
+                    ? 0x3b4d78
+                    : mobId === 'shulker'
+                      ? 0xe8dfa8
+                      : mobId === 'ravager'
+                        ? 0x5c6470
+                        : mobId === 'vex'
+                          ? 0x8d9eb5
+                          : mobId === 'slime'
+                            ? 0x62d65c
+                            : mobId === 'pufferfish'
+                              ? 0xf5c842
+                              : cfg.primary;
 
     fillBase(ctx, rand, faceBase, 13);
     const eyeHex = hexStr(cfg.eye);
 
     // 1. PHANTOM — Authentic pale bone skull cap + blazing neon-green undead eyes!
-    if (mobId === 'wandering-trader') {
-      // Authentic Minecraft Wandering Trader royal blue robe with golden embroidered lapels & leather sash!
-      fillBase(ctx, rand, 0x1e40af, 12);
-      ctx.fillStyle = '#facc15';
-      ctx.fillRect(5, 0, 2, 16);
-      ctx.fillRect(9, 0, 2, 16);
-      ctx.fillRect(0, 14, 16, 2);
-      ctx.fillStyle = '#1e3a8a';
-      ctx.fillRect(7, 0, 2, 14);
-      // Brown leather belt + travel pouch
-      ctx.fillStyle = '#5c3a21';
-      ctx.fillRect(0, 9, 16, 2);
-      ctx.fillStyle = '#eab308';
-      ctx.fillRect(6, 9, 4, 2);
-      return;
-    }
-
-    if (mobId === 'evoker') {
-      // Charcoal Illager robe with gold-embroidered trim!
-      fillBase(ctx, rand, 0x27272a, 10);
-      ctx.fillStyle = '#eab308';
-      ctx.fillRect(5, 0, 2, 16);
-      ctx.fillRect(9, 0, 2, 16);
-      ctx.fillRect(0, 14, 16, 2);
-      ctx.fillStyle = '#18181b';
-      ctx.fillRect(7, 0, 2, 14);
-      return;
-    }
-
-    if (mobId === 'witch') {
-      // Deep purple alchemist cloak with emerald vial buckle!
-      fillBase(ctx, rand, 0x4c1d95, 12);
-      ctx.fillStyle = '#2e1065';
-      ctx.fillRect(6, 0, 4, 16);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(0, 9, 16, 2);
-      ctx.fillStyle = '#22c55e';
-      ctx.fillRect(7, 9, 2, 2);
-      return;
-    }
-
     if (mobId === 'phantom') {
       // Exposed pale bleached bone forehead & bridge
       ctx.fillStyle = '#d4ccb4';
@@ -839,17 +802,20 @@ export function getWikiMobFaceTexture(mobId: string, cfg: WikiModelConfig): THRE
 
     // 22. BLAZE, HOGLIN, STRIDER, BAT, SILVERFISH, ENDERMITE, SHULKER, WITHER, ENDER DRAGON
     if (mobId === 'blaze') {
+      // Iconic Minecraft Blaze: fiery golden-amber face with high-contrast dark scorched sockets & blazing glowing eyes!
+      fillBase(ctx, rand, 0xe8941c, 14);
       ctx.fillStyle = '#9a3412';
-      ctx.fillRect(0, 0, 16, 4);
-      ctx.fillStyle = '#431407';
-      ctx.fillRect(2, 6, 4, 3);
-      ctx.fillRect(10, 6, 4, 3);
+      ctx.fillRect(0, 0, 16, 2);
+      ctx.fillRect(0, 14, 16, 2);
+      ctx.fillStyle = '#290d05';
+      ctx.fillRect(1, 5, 6, 4);
+      ctx.fillRect(9, 5, 6, 4);
       ctx.fillStyle = '#fef08a';
-      ctx.fillRect(3, 7, 2, 2);
-      ctx.fillRect(11, 7, 2, 2);
+      ctx.fillRect(2, 6, 4, 2);
+      ctx.fillRect(10, 6, 4, 2);
       ctx.fillStyle = '#ffffff';
-      ctx.fillRect(3, 7, 1, 1);
-      ctx.fillRect(11, 7, 1, 1);
+      ctx.fillRect(3, 6, 2, 2);
+      ctx.fillRect(11, 6, 2, 2);
       return;
     }
     if (mobId === 'hoglin') {
@@ -1056,9 +1022,55 @@ export function getWikiMobBodyTexture(mobId: string, cfg: WikiModelConfig): THRE
       return;
     }
 
+    if (mobId === 'piglin') {
+      // Authentic Minecraft Piglin brown leather tunic + gold belt buckle!
+      fillBase(ctx, rand, 0x6b3e26, 12);
+      ctx.fillStyle = '#e8a88a';
+      ctx.fillRect(5, 0, 6, 2);
+      ctx.fillStyle = '#4a2918';
+      ctx.fillRect(0, 11, 16, 3);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(6, 11, 4, 3);
+      ctx.fillStyle = '#854d27';
+      ctx.fillRect(2, 3, 12, 7);
+      return;
+    }
+
+    if (mobId === 'piglin-brute') {
+      // Authentic Minecraft Piglin Brute black tunic with ornate gold chest trim & gold belt!
+      fillBase(ctx, rand, 0x262229, 10);
+      ctx.fillStyle = '#e8a88a';
+      ctx.fillRect(5, 0, 6, 2);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(3, 2, 2, 12);
+      ctx.fillRect(11, 2, 2, 12);
+      ctx.fillRect(5, 11, 6, 3);
+      ctx.fillStyle = '#ca8a04';
+      ctx.fillRect(0, 14, 16, 2);
+      return;
+    }
+
+    if (mobId === 'zombified-piglin') {
+      // Authentic Minecraft Zombified Piglin: rotting pink/olive flesh + exposed white bone ribs + brown loincloth!
+      fillBase(ctx, rand, 0xe096a0, 12);
+      // Olive zombie rot patches & exposed white ribs
+      ctx.fillStyle = '#5f8a22';
+      ctx.fillRect(0, 0, 7, 6);
+      ctx.fillRect(9, 4, 7, 5);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(3, 4, 5, 2);
+      ctx.fillRect(4, 7, 4, 2);
+      // Tattered brown leather loincloth belt at waist!
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(0, 11, 16, 5);
+      ctx.fillStyle = '#3b2414';
+      ctx.fillRect(0, 11, 16, 1);
+      return;
+    }
+
     if (mobId === 'panda') {
-      ctx.fillStyle = '#18181b';
-      ctx.fillRect(0, 0, 16, 6);
+      // Pure crisp white panda fur (black chest band is sculpted separately in 3D!)
+      fillBase(ctx, rand, 0xf5f5f5, 8);
       return;
     }
 

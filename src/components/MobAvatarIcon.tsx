@@ -401,6 +401,97 @@ export function MobAvatarIcon({ mobId, size = 56, className = '' }: MobAvatarIco
             <rect x="12" y="8" width="2" height="6" fill="#94a3b8" />
             <rect x="6" y="11" width="4" height="3" fill="#525a6b" />
           </>
+        ) : mobId === 'piglin' || mobId === 'piglin-brute' ? (
+          <>
+            <rect width="16" height="16" fill="#e8a88a" />
+            {mobId === 'piglin-brute' && (
+              <>
+                <rect x="2" y="2" width="2" height="7" fill="#7f1d1d" />
+                <rect x="3" y="4" width="1" height="4" fill="#991b1b" />
+              </>
+            )}
+            <rect x="2" y="5" width="3" height="2" fill="#f8fafc" />
+            <rect x="11" y="5" width="3" height="2" fill="#f8fafc" />
+            <rect x="3" y="5" width="2" height="2" fill="#1c1917" />
+            <rect x="11" y="5" width="2" height="2" fill="#1c1917" />
+            <rect x="4" y="8" width="8" height="5" fill="#d99173" />
+            <rect x="5" y="9" width="2" height="2" fill="#4a231c" />
+            <rect x="9" y="9" width="2" height="2" fill="#4a231c" />
+            <rect x="3" y="12" width="2" height="3" fill="#f8fafc" />
+            <rect x="11" y="12" width="2" height="3" fill="#f8fafc" />
+          </>
+        ) : mobId === 'zombified-piglin' ? (
+          <>
+            <rect width="16" height="16" fill="#d6969d" />
+            <rect x="9" y="0" width="7" height="16" fill="#5c7a38" />
+            <rect x="10" y="2" width="4" height="4" fill="#ebe6d8" />
+            <rect x="2" y="5" width="3" height="2" fill="#18181b" />
+            <rect x="11" y="5" width="3" height="2" fill="#18181b" />
+            <rect x="12" y="5" width="1" height="2" fill="#e2e8f0" />
+            <rect x="4" y="8" width="8" height="5" fill="#c28088" />
+            <rect x="5" y="9" width="2" height="2" fill="#3b1d24" />
+            <rect x="9" y="9" width="2" height="2" fill="#3b1d24" />
+          </>
+        ) : mobId === 'frog' ? (
+          <>
+            <rect width="16" height="16" fill="#d07428" />
+            <rect x="1" y="1" width="4" height="4" fill="#c2651f" />
+            <rect x="11" y="1" width="4" height="4" fill="#c2651f" />
+            <rect x="2" y="2" width="2" height="2" fill="#18181b" />
+            <rect x="12" y="2" width="2" height="2" fill="#18181b" />
+            <rect x="2" y="9" width="12" height="1" fill="#7c2d12" />
+            <rect x="2" y="10" width="12" height="5" fill="#f2e3b8" />
+          </>
+        ) : mobId === 'rabbit' ? (
+          <>
+            <rect width="16" height="16" fill="#9c7248" />
+            <rect x="2" y="0" width="3" height="4" fill="#855e38" />
+            <rect x="11" y="0" width="3" height="4" fill="#855e38" />
+            <rect x="3" y="1" width="1" height="2" fill="#e8b4b8" />
+            <rect x="12" y="1" width="1" height="2" fill="#e8b4b8" />
+            <rect x="2" y="6" width="3" height="3" fill="#7f1d1d" />
+            <rect x="11" y="6" width="3" height="3" fill="#7f1d1d" />
+            <rect x="3" y="6" width="1" height="1" fill="#fca5a5" />
+            <rect x="12" y="6" width="1" height="1" fill="#fca5a5" />
+            <rect x="6" y="10" width="4" height="2" fill="#f472b6" />
+          </>
+        ) : mobId === 'ocelot' ? (
+          <>
+            <rect width="16" height="16" fill="#eab543" />
+            <rect x="2" y="1" width="3" height="2" fill="#784421" />
+            <rect x="11" y="1" width="3" height="2" fill="#784421" />
+            <rect x="2" y="6" width="4" height="3" fill="#4ade80" />
+            <rect x="10" y="6" width="4" height="3" fill="#4ade80" />
+            <rect x="3" y="6" width="2" height="3" fill="#0f1712" />
+            <rect x="11" y="6" width="2" height="3" fill="#0f1712" />
+            <rect x="4" y="10" width="8" height="5" fill="#fef3c7" />
+            <rect x="7" y="10" width="2" height="2" fill="#f472b6" />
+          </>
+        ) : mobId === 'hoglin' ? (
+          <>
+            <rect width="16" height="16" fill="#c27762" />
+            <rect x="0" y="0" width="16" height="3" fill="#eae0d0" />
+            <rect x="2" y="5" width="3" height="2" fill="#f8fafc" />
+            <rect x="11" y="5" width="3" height="2" fill="#f8fafc" />
+            <rect x="3" y="5" width="2" height="2" fill="#18181b" />
+            <rect x="11" y="5" width="2" height="2" fill="#18181b" />
+            <rect x="1" y="8" width="2" height="6" fill="#f8fafc" />
+            <rect x="13" y="8" width="2" height="6" fill="#f8fafc" />
+            <rect x="4" y="9" width="8" height="4" fill="#8a4c3d" />
+            <rect x="5" y="10" width="2" height="2" fill="#3b1d18" />
+            <rect x="9" y="10" width="2" height="2" fill="#3b1d18" />
+          </>
+        ) : mobId === 'pufferfish' ? (
+          <>
+            <rect width="16" height="16" fill="#f5c842" />
+            <rect x="0" y="0" width="16" height="2" fill="#eab308" />
+            <rect x="0" y="14" width="16" height="2" fill="#fef3c7" />
+            <rect x="2" y="5" width="4" height="4" fill="#f8fafc" />
+            <rect x="10" y="5" width="4" height="4" fill="#f8fafc" />
+            <rect x="3" y="6" width="2" height="2" fill="#18181b" />
+            <rect x="11" y="6" width="2" height="2" fill="#18181b" />
+            <rect x="6" y="11" width="4" height="2" fill="#f472b6" />
+          </>
         ) : mobId === 'blaze' ? (
           <>
             <rect width="16" height="16" fill="#f59e0b" />

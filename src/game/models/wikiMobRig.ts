@@ -450,6 +450,503 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
 
     modelGroup.add(core);
     animParts.bodyBounce = core;
+  } else if (mobId === 'blaze') {
+    // Authentic Minecraft Blaze: compact floating golden-amber fiery head + smoky ember core
+    // + Breeze-style tapered 3-ring vortex of 12 glowing spinning Blaze Rods!
+    const core = new THREE.Group();
+    core.position.set(0, 1.42, 0);
+
+    const headMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xeab308, 'stone', 871),
+      emissive: 0xca8a04,
+      emissiveIntensity: 0.28,
+    });
+    const head = boxWithFrontFace(0.5, 0.5, 0.5, headMat, faceMat, headMat, headMat);
+    core.add(head);
+
+    // Tapered dark-smoke & molten-ember central tornado column underneath the head!
+    const smokeMat = new THREE.MeshLambertMaterial({
+      color: 0x291a14,
+      emissive: 0x7c2d12,
+      emissiveIntensity: 0.35,
+      transparent: true,
+      opacity: 0.86,
+    });
+    const emberCoreMat = new THREE.MeshLambertMaterial({
+      color: 0xf97316,
+      emissive: 0xea580c,
+      emissiveIntensity: 0.65,
+    });
+    [
+      { y: -0.34, w: 0.34, h: 0.24 },
+      { y: -0.6, w: 0.24, h: 0.26 },
+      { y: -0.84, w: 0.14, h: 0.22 },
+    ].forEach((tier, idx) => {
+      const smoke = new THREE.Mesh(new THREE.BoxGeometry(tier.w, tier.h, tier.w), smokeMat);
+      smoke.position.y = tier.y;
+      smoke.rotation.y = idx * 0.45;
+      core.add(smoke);
+    });
+    const innerGlow = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.16), emberCoreMat);
+    innerGlow.position.y = -0.54;
+    core.add(innerGlow);
+
+    // 3 Tapered Counter-Rotating Rings of 12 Glowing Blaze Rods (exact Minecraft Blaze vortex!)
+    const rodMat = new THREE.MeshLambertMaterial({
+      color: 0xfef08a,
+      emissive: 0xf59e0b,
+      emissiveIntensity: 0.75,
+    });
+    const rodTipMat = new THREE.MeshLambertMaterial({
+      color: 0xf97316,
+      emissive: 0xea580c,
+      emissiveIntensity: 0.6,
+    });
+    const makeRod = () => {
+      const rg = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.48, 0.11), rodMat);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.12), rodTipMat);
+      cap.position.y = -0.22;
+      rg.add(shaft, cap);
+      return rg;
+    };
+
+    const outerSpin = new THREE.Group();
+    // Upper ring (4 rods, widest radius)
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2 + 0.35;
+      const rod = makeRod();
+      rod.position.set(Math.cos(ang) * 0.62, -0.06, Math.sin(ang) * 0.62);
+      outerSpin.add(rod);
+    }
+    // Lower ring (4 rods, tightest bottom taper)
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2 + 0.8;
+      const rod = makeRod();
+      rod.scale.set(0.88, 0.82, 0.88);
+      rod.position.set(Math.cos(ang) * 0.32, -0.78, Math.sin(ang) * 0.32);
+      outerSpin.add(rod);
+    }
+    core.add(outerSpin);
+    animParts.orbit = outerSpin;
+
+    // Middle ring (4 rods, counter-rotating!)
+    const midSpin = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2;
+      const rod = makeRod();
+      rod.scale.set(0.94, 0.92, 0.94);
+      rod.position.set(Math.cos(ang) * 0.48, -0.44, Math.sin(ang) * 0.48);
+      midSpin.add(rod);
+    }
+    core.add(midSpin);
+    animParts.orbitInner = midSpin;
+
+    modelGroup.add(core);
+    animParts.bodyBounce = core;
+  } else if (mobId === 'pufferfish') {
+    // Authentic Minecraft Puffed Pufferfish: opaque golden-yellow cube body, cream belly,
+    // fluttering pectoral fins, and 20 crisp 3D cream-gold spikes on ALL sides!
+    const core = new THREE.Group();
+    core.position.set(0, 0.88, 0);
+
+    const puffTopMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xeab308, 'skin', 872),
+    });
+    const puffSideMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xf5c842, 'skin', 873),
+    });
+    const puffBellyMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xfef3c7, 'skin', 874),
+    });
+    const spikeMat = new THREE.MeshLambertMaterial({ color: 0xfef08a });
+    const finMat = new THREE.MeshLambertMaterial({ color: 0xfde68a });
+
+    const body = boxWithFrontFace(0.62, 0.62, 0.62, puffSideMat, faceMat, puffTopMat, puffBellyMat);
+    core.add(body);
+
+    // Fluttering side fins
+    const finL = new THREE.Group();
+    finL.position.set(-0.31, 0.02, 0.04);
+    const fmL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.04), finMat);
+    fmL.position.x = -0.09;
+    finL.add(fmL);
+    const finR = new THREE.Group();
+    finR.position.set(0.31, 0.02, 0.04);
+    const fmR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.04), finMat);
+    fmR.position.x = 0.09;
+    finR.add(fmR);
+    core.add(finL, finR);
+    animParts.wings = [finL, finR];
+
+    // 20 Sharp 3D Pufferfish Spikes jutting out from top, bottom, left, right & back!
+    const spikes: THREE.Mesh[] = [];
+    const addSpike = (
+      x: number,
+      y: number,
+      z: number,
+      rx: number,
+      ry: number,
+      rz: number,
+      len = 0.2
+    ) => {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(0.06, len, 0.06), spikeMat);
+      sp.position.set(x, y, z);
+      sp.rotation.set(rx, ry, rz);
+      core.add(sp);
+      spikes.push(sp);
+    };
+
+    // Top 4 spikes
+    [
+      [-0.18, 0.37, 0.16, 0.22, 0, 0.22],
+      [0.18, 0.37, 0.16, 0.22, 0, -0.22],
+      [-0.18, 0.37, -0.18, -0.22, 0, 0.22],
+      [0.18, 0.37, -0.18, -0.22, 0, -0.22],
+    ].forEach(([x, y, z, rx, ry, rz]) => addSpike(x, y, z, rx, ry, rz, 0.22));
+    // Bottom 4 spikes
+    [
+      [-0.18, -0.37, 0.16, -0.22, 0, -0.22],
+      [0.18, -0.37, 0.16, -0.22, 0, 0.22],
+      [-0.18, -0.37, -0.18, 0.22, 0, -0.22],
+      [0.18, -0.37, -0.18, 0.22, 0, 0.22],
+    ].forEach(([x, y, z, rx, ry, rz]) => addSpike(x, y, z, rx, ry, rz, 0.2));
+    // Left & Right 8 spikes
+    ([-1, 1] as const).forEach((s) => {
+      addSpike(s * 0.37, 0.18, 0.18, 0, 0, -s * Math.PI * 0.45, 0.22);
+      addSpike(s * 0.37, -0.16, 0.18, 0, 0, -s * Math.PI * 0.55, 0.22);
+      addSpike(s * 0.37, 0.18, -0.18, 0, 0, -s * Math.PI * 0.45, 0.22);
+      addSpike(s * 0.37, -0.16, -0.18, 0, 0, -s * Math.PI * 0.55, 0.22);
+    });
+    // Back 4 spikes
+    [
+      [-0.18, 0.16, -0.37],
+      [0.18, 0.16, -0.37],
+      [-0.18, -0.16, -0.37],
+      [0.18, -0.16, -0.37],
+    ].forEach(([x, y, z]) => addSpike(x, y, z, -Math.PI * 0.5, 0, 0, 0.2));
+
+    animParts.spikes = spikes;
+    modelGroup.add(core);
+    animParts.bodyBounce = core;
+  } else if (mobId === 'hoglin') {
+    // Authentic Minecraft Hoglin: massive barrel-chested Nether Boar, thick cream bristly dorsal mane,
+    // HUGE wide shield-like downward-tilted boar head, sweeping outward+upward curved ivory tusks,
+    // wide floppy ears, and 4 thick stocky hooved legs!
+    const hideMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xc27762, 'fur', 875),
+    });
+    const darkHideMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0x8a4c3d, 'fur', 876),
+    });
+    const maneMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xeae0d0, 'fur', 877),
+    });
+    const tuskMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+    const hoofMat = new THREE.MeshLambertMaterial({ color: 0x3b231d });
+
+    // Massive broad boar torso + muscular shoulders
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.68, 1.32), hideMat);
+    torso.position.set(0, 0.88, -0.04);
+    modelGroup.add(torso);
+
+    // Iconic thick pale bristly dorsal mane crest along neck & back!
+    const mane1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 1.12), maneMat);
+    mane1.position.set(0, 1.32, 0.08);
+    const mane2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.52), maneMat);
+    mane2.position.set(0, 1.46, 0.3);
+    modelGroup.add(mane1, mane2);
+
+    // Wide downward-tilted Shield Boar Head (outer pivot for animParts.head so tilt NEVER resets!)
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 1.02, 0.62);
+    const headTilt = new THREE.Group();
+    headTilt.rotation.x = 0.64; // authentic angled Minecraft Hoglin shield-head slope!
+
+    const skull = boxWithFrontFace(0.86, 0.34, 0.82, hideMat, faceMat, darkHideMat, hideMat);
+    skull.position.set(0, 0.02, 0.3);
+    headTilt.add(skull);
+
+    // Sweeping Curved White Ivory Tusks jutting OUTWARD from snout sides & curving UPWARD!
+    ([-1, 1] as const).forEach((side) => {
+      const tuskOut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.1), tuskMat);
+      tuskOut.position.set(side * 0.48, -0.02, 0.56);
+      const tuskUp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.42, 0.11), tuskMat);
+      tuskUp.position.set(side * 0.54, 0.16, 0.56);
+      tuskUp.rotation.z = side * -0.18;
+      headTilt.add(tuskOut, tuskUp);
+    });
+
+    // Wide floppy boar ears
+    const makeHogEar = (side: -1 | 1) => {
+      const ep = new THREE.Group();
+      ep.position.set(side * 0.44, 0.12, 0.14);
+      const em = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.22), darkHideMat);
+      em.position.x = side * 0.14;
+      em.rotation.z = side * -0.42;
+      ep.add(em);
+      return ep;
+    };
+    const eL = makeHogEar(-1);
+    const eR = makeHogEar(1);
+    headTilt.add(eL, eR);
+    animParts.ears = [eL, eR];
+
+    headPivot.add(headTilt);
+    modelGroup.add(headPivot);
+    animParts.head = headPivot;
+
+    // Stubby tufted boar tail
+    const tail = new THREE.Group();
+    tail.position.set(0, 0.94, -0.7);
+    const tStem = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.1), darkHideMat);
+    tStem.position.set(0, -0.14, -0.06);
+    tStem.rotation.x = 0.32;
+    const tTuft = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.14, 0.13), maneMat);
+    tTuft.position.set(0, -0.3, -0.12);
+    tail.add(tStem, tTuft);
+    modelGroup.add(tail);
+    animParts.tail = tail;
+
+    // 4 Thick Stocky Boar Legs + dark split hooves!
+    const legs: THREE.Group[] = [];
+    [0.44, -0.46].forEach((z) => {
+      [-0.32, 0.32].forEach((x) => {
+        const p = new THREE.Group();
+        p.position.set(x, 0.62, z);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.5, 0.26), hideMat);
+        leg.position.y = -0.25;
+        const hoof = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.13, 0.27), hoofMat);
+        hoof.position.y = -0.56;
+        p.add(leg, hoof);
+        modelGroup.add(p);
+        legs.push(p);
+      });
+    });
+    animParts.legs = legs;
+  } else if (mobId === 'frog') {
+    // Authentic Minecraft Temperate Frog: ONE unified flat squat orange-ochre body (NO separate yellow box head!),
+    // cream throat underneath, 2 prominent 3D bulging top eyes, and 4 splayed webbed amphibian legs!
+    const frogSkinMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xd07428, 'skin', 878),
+    });
+    const frogTopMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xc2651f, 'skin', 879),
+    });
+    const frogBellyMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xf2e3b8, 'skin', 880),
+    });
+    const whiteMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+
+    const bodyGroup = new THREE.Group();
+    bodyGroup.position.set(0, 0.2, 0);
+
+    const torso = boxWithFrontFace(0.62, 0.26, 0.66, frogSkinMat, faceMat, frogTopMat, frogBellyMat);
+    bodyGroup.add(torso);
+
+    // Bulging 3D Frog Eyes perched cleanly on front top corners!
+    ([-0.18, 0.18] as const).forEach((ex) => {
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.15, 0.17), frogTopMat);
+      lid.position.set(ex, 0.18, 0.16);
+      const sclera = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.04), whiteMat);
+      sclera.position.set(ex, 0.18, 0.24);
+      const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.045), eyeMat);
+      pupil.position.set(ex, 0.18, 0.246);
+      bodyGroup.add(lid, sclera, pupil);
+    });
+    modelGroup.add(bodyGroup);
+
+    // 4 Authentic Splayed Frog Legs + Flat Webbed Feet!
+    const legs: THREE.Group[] = [];
+    // Front legs
+    ([-1, 1] as const).forEach((s) => {
+      const p = new THREE.Group();
+      p.position.set(s * 0.3, 0.18, 0.22);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.12), frogSkinMat);
+      arm.position.set(s * 0.05, -0.09, 0.02);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.22), frogTopMat);
+      foot.position.set(s * 0.09, -0.16, 0.07);
+      p.add(arm, foot);
+      modelGroup.add(p);
+      legs.push(p);
+    });
+    // Hind folded amphibian legs
+    ([-1, 1] as const).forEach((s) => {
+      const p = new THREE.Group();
+      p.position.set(s * 0.32, 0.18, -0.2);
+      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.16, 0.26), frogTopMat);
+      thigh.position.set(s * 0.06, -0.06, -0.02);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.26), frogTopMat);
+      foot.position.set(s * 0.12, -0.16, 0.02);
+      p.add(thigh, foot);
+      modelGroup.add(p);
+      legs.push(p);
+    });
+    animParts.legs = legs;
+  } else if (mobId === 'panda') {
+    // Authentic Minecraft Panda: PURE CRISP WHITE body (NO black stripe along back!),
+    // ONE clean black shoulder/chest saddle band, broad white head + round black corner ears, 4 chunky black legs!
+    const whiteFurMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xf1f3f5, 'fur', 881),
+    });
+    const blackFurMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0x1b1d22, 'fur', 882),
+    });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.62, 1.06), whiteFurMat);
+    torso.position.set(0, 0.68, 0);
+    // Single crisp black shoulder/chest band (exact Minecraft Panda markings!)
+    const shoulderBand = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.65, 0.34), blackFurMat);
+    shoulderBand.position.set(0, 0.68, 0.26);
+    const stubTail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.12), whiteFurMat);
+    stubTail.position.set(0, 0.72, -0.56);
+    modelGroup.add(torso, shoulderBand, stubTail);
+
+    const head = new THREE.Group();
+    head.position.set(0, 0.74, 0.62);
+    const skull = boxWithFrontFace(0.62, 0.48, 0.46, whiteFurMat, faceMat, whiteFurMat, whiteFurMat);
+    const eL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.08), blackFurMat);
+    eL.position.set(-0.26, 0.27, -0.02);
+    const eR = eL.clone();
+    eR.position.x = 0.26;
+    head.add(skull, eL, eR);
+    modelGroup.add(head);
+    animParts.head = head;
+
+    const legs: THREE.Group[] = [];
+    [0.34, -0.34].forEach((z) => {
+      [-0.24, 0.24].forEach((x) => {
+        const p = new THREE.Group();
+        p.position.set(x, 0.46, z);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.46, 0.24), blackFurMat);
+        leg.position.y = -0.23;
+        p.add(leg);
+        modelGroup.add(p);
+        legs.push(p);
+      });
+    });
+    animParts.legs = legs;
+  } else if (mobId === 'ocelot') {
+    // Authentic Minecraft Ocelot: sleek narrow Cat silhouette, pure golden-yellow spotted fur on HEAD & BODY
+    // (NO dark brown Lion mane!), small triangular golden cat ears, tiny muzzle, slender legs & long thin curved tail!
+    const goldFurMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xeab543, 'fur', 883),
+    });
+    const creamMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+    const pinkNoseMat = new THREE.MeshLambertMaterial({ color: 0xf472b6 });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.25, 0.74), bodyTexMat);
+    torso.position.set(0, 0.42, 0);
+    modelGroup.add(torso);
+
+    const head = new THREE.Group();
+    head.position.set(0, 0.48, 0.42);
+    // Pure golden-yellow on ALL head sides — matches real Minecraft Ocelot (not a Lion!)
+    const skull = boxWithFrontFace(0.28, 0.22, 0.26, goldFurMat, faceMat, goldFurMat, creamMat);
+    const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.085, 0.07), creamMat);
+    muzzle.position.set(0, -0.055, 0.155);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.03), pinkNoseMat);
+    nose.position.set(0, -0.035, 0.195);
+    // Small cute triangular Minecraft Cat/Ocelot ears!
+    const eL = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.07, 0.07), goldFurMat);
+    eL.position.set(-0.095, 0.14, 0.01);
+    const eR = eL.clone();
+    eR.position.x = 0.095;
+    head.add(skull, muzzle, nose, eL, eR);
+    modelGroup.add(head);
+    animParts.head = head;
+
+    // Long slender 2-segment spotted Ocelot tail
+    const tail = new THREE.Group();
+    tail.position.set(0, 0.46, -0.37);
+    const t1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.36), bodyTexMat);
+    t1.position.set(0, -0.04, -0.18);
+    t1.rotation.x = -0.24;
+    const t2 = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.32), goldFurMat);
+    t2.position.set(0, -0.1, -0.46);
+    t2.rotation.x = -0.12;
+    tail.add(t1, t2);
+    modelGroup.add(tail);
+    animParts.tail = tail;
+
+    // 4 Slender Agile Cat Legs
+    const legs: THREE.Group[] = [];
+    [0.25, -0.25].forEach((z) => {
+      [-0.095, 0.095].forEach((x) => {
+        const p = new THREE.Group();
+        p.position.set(x, 0.34, z);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.28, 0.095), goldFurMat);
+        leg.position.y = -0.14;
+        const paw = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.06, 0.105), creamMat);
+        paw.position.y = -0.31;
+        p.add(leg, paw);
+        modelGroup.add(p);
+        legs.push(p);
+      });
+    });
+    animParts.legs = legs;
+  } else if (mobId === 'rabbit') {
+    // Authentic Minecraft Brown Rabbit: matching warm brown fur on BOTH head & body (NO white head!),
+    // tall upright brown ears with pink inner lining, tucked front paws, long hind rabbit feet & fluffy cotton tail!
+    const furMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0x9c7248, 'fur', 884),
+    });
+    const innerEarMat = new THREE.MeshLambertMaterial({ color: 0xe8b4b8 });
+    const tailWhiteMat = new THREE.MeshLambertMaterial({
+      map: getPixelShadedTexture(0xf3f4f6, 'fur', 885),
+    });
+    const noseMat = new THREE.MeshLambertMaterial({ color: 0xf472b6 });
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.32, 0.5), furMat);
+    torso.position.set(0, 0.28, -0.02);
+    torso.rotation.x = -0.16;
+    const cottonTail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.12), tailWhiteMat);
+    cottonTail.position.set(0, 0.28, -0.3);
+    modelGroup.add(torso, cottonTail);
+
+    const head = new THREE.Group();
+    head.position.set(0, 0.44, 0.24);
+    const skull = boxWithFrontFace(0.28, 0.25, 0.28, furMat, faceMat, furMat, furMat);
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.035, 0.03), noseMat);
+    nose.position.set(0, -0.03, 0.15);
+    // Tall upright Rabbit Ears with subtle pale pink inner lining!
+    ([-1, 1] as const).forEach((s) => {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.34, 0.055), furMat);
+      ear.position.set(s * 0.085, 0.28, -0.02);
+      ear.rotation.z = s * -0.1;
+      const inner = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.02), innerEarMat);
+      inner.position.set(s * 0.085, 0.27, 0.005);
+      inner.rotation.z = s * -0.1;
+      head.add(ear, inner);
+    });
+    head.add(skull, nose);
+    modelGroup.add(head);
+    animParts.head = head;
+
+    const legs: THREE.Group[] = [];
+    // Front tucked paws
+    ([-0.11, 0.11] as const).forEach((x) => {
+      const p = new THREE.Group();
+      p.position.set(x, 0.22, 0.16);
+      const paw = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.22, 0.085), furMat);
+      paw.position.y = -0.11;
+      p.add(paw);
+      modelGroup.add(p);
+      legs.push(p);
+    });
+    // Hind haunches + long flat rabbit hind feet!
+    ([-0.16, 0.16] as const).forEach((x) => {
+      const p = new THREE.Group();
+      p.position.set(x, 0.22, -0.14);
+      const haunch = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.22, 0.22), furMat);
+      haunch.position.set(0, -0.06, -0.02);
+      const hindFoot = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.065, 0.28), furMat);
+      hindFoot.position.set(0, -0.185, 0.04);
+      p.add(haunch, hindFoot);
+      modelGroup.add(p);
+      legs.push(p);
+    });
+    animParts.legs = legs;
   } else if (mobId === 'magma-cube') {
     // Authentic accordion-splitting 4-slice Magma Cube with blazing molten core!
     const bounce = new THREE.Group();
@@ -575,121 +1072,161 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
       mobId === 'skeleton-horse'
     ) {
       // Authentic Minecraft Equine (Horse, Donkey, Mule, Skeleton Horse) —
-      // Sleek elongated torso, forward-angled neck, sloping equine skull (NOT a Llama!),
-      // slender tall legs with hooves, flowing tail, and TRUE 3D sculpted ribcage for Skeleton Horse!
+      // Real Minecraft Horse proportions: long 10x10x22px torso, DEEP forward-angled neck (preserved inside
+      // child neckTilt so animParts.head NEVER resets it vertical!), downward-sloping matching-color Horse skull
+      // & tapered muzzle with SIDE-SET eyes (NOT a Llama!), slender tall legs with hooves, flowing tail,
+      // and hollow dark-interior 3D arched ribcage for Skeleton Horse!
       const isSkel = mobId === 'skeleton-horse';
       const isLongEar = mobId === 'donkey' || mobId === 'mule';
       const boneMat = new THREE.MeshLambertMaterial({
-        map: getPixelShadedTexture(0xd8dfe6, 'stone', 851),
+        map: getPixelShadedTexture(0xe2e4dc, 'stone', 851),
       });
-      const darkBoneMat = new THREE.MeshLambertMaterial({
-        map: getPixelShadedTexture(0x9aa4b2, 'stone', 852),
+      const boneShadeMat = new THREE.MeshLambertMaterial({
+        map: getPixelShadedTexture(0xc7ccd1, 'stone', 852),
       });
+      const hollowMat = new THREE.MeshLambertMaterial({ color: 0x1a1e24 });
       const hoofMat = new THREE.MeshLambertMaterial({ color: isSkel ? 0x64748b : 0x261a14 });
+      const sideEyeMat = new THREE.MeshLambertMaterial({ color: isSkel ? 0x0f1216 : 0x161210 });
+      const eyeGlintMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
 
       if (isSkel) {
-        // TRUE 3D Skeleton Horse Ribcage: central spine + 5 sculpted curved rib hoops + pelvis & chest!
-        const spineBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.18), boneMat);
-        spineBar.position.set(0, 1.06, 0);
-        const chestBone = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.22), boneMat);
-        chestBone.position.set(0, 0.9, 0.48);
-        const pelvisBone = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.28, 0.24), boneMat);
-        pelvisBone.position.set(0, 0.94, -0.48);
-        const sternum = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.92), darkBoneMat);
-        sternum.position.set(0, 0.68, 0.04);
-        modelGroup.add(spineBar, chestBone, pelvisBone, sternum);
+        // Hollow recessed dark core framed by crisp bleached-ivory spine, 6 arched 3D rib pairs,
+        // collar arch & pelvis (NO solid grey chest cube!)
+        const hollowCore = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 1.06), hollowMat);
+        hollowCore.position.set(0, 0.94, 0);
+        const spineBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 1.32), boneMat);
+        spineBar.position.set(0, 1.18, 0);
+        const sternum = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 1.02), boneShadeMat);
+        sternum.position.set(0, 0.72, 0.06);
+        const shoulderArch = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.14, 0.16), boneMat);
+        shoulderArch.position.set(0, 1.08, 0.56);
+        const pelvisBone = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.24, 0.22), boneMat);
+        pelvisBone.position.set(0, 1.02, -0.56);
+        modelGroup.add(hollowCore, spineBar, sternum, shoulderArch, pelvisBone);
 
-        // 5 sculpted curved bone ribs wrapping both sides!
-        for (let i = 0; i < 5; i++) {
-          const rz = 0.32 - i * 0.17;
-          const ribH = 0.4 - i * 0.02;
+        // 6 sculpted curved ivory ribs wrapping both flanks!
+        for (let i = 0; i < 6; i++) {
+          const rz = 0.44 - i * 0.17;
+          const ribH = 0.44 - i * 0.015;
           ([-1, 1] as const).forEach((side) => {
-            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.07, ribH, 0.08), boneMat);
-            rib.position.set(side * 0.24, 0.88, rz);
-            const ribTop = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.08), boneMat);
-            ribTop.position.set(side * 0.14, 1.06, rz);
-            modelGroup.add(rib, ribTop);
+            const ribSide = new THREE.Mesh(new THREE.BoxGeometry(0.065, ribH, 0.075), boneMat);
+            ribSide.position.set(side * 0.26, 0.96, rz);
+            const ribTop = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.065, 0.075), boneMat);
+            ribTop.position.set(side * 0.14, 1.16, rz);
+            const ribBot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.07), boneShadeMat);
+            ribBot.position.set(side * 0.13, 0.74, rz);
+            modelGroup.add(ribSide, ribTop, ribBot);
           });
         }
       } else {
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.56, 1.24), primaryMat);
-        torso.position.set(0, 0.94, 0);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.58, 1.36), primaryMat);
+        torso.position.set(0, 0.96, 0);
         modelGroup.add(torso);
       }
 
-      // Graceful Forward-Leaning Horse Neck + Sloping Elongated Horse Head!
-      const neckGroup = new THREE.Group();
-      neckGroup.position.set(0, 1.04, 0.54);
-      neckGroup.rotation.x = 0.52;
-      const neckMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(isSkel ? 0.16 : 0.26, 0.72, isSkel ? 0.18 : 0.3),
-        isSkel ? boneMat : primaryMat
-      );
-      neckMesh.position.y = 0.34;
-      neckGroup.add(neckMesh);
+      // Outer neckPivot receives gentle animParts.head nod/look while child neckTilt keeps the
+      // TRUE forward-leaning Minecraft Horse neck & downward-sloping Horse head permanently intact!
+      const neckPivot = new THREE.Group();
+      neckPivot.position.set(0, 1.04, 0.54);
 
-      if (!isSkel) {
-        const mane = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.68, 0.12), secondaryMat);
-        mane.position.set(0, 0.36, -0.17);
-        neckGroup.add(mane);
+      const neckTilt = new THREE.Group();
+      neckTilt.rotation.x = 0.46; // authentic forward-leaning Minecraft Horse neck!
+
+      if (isSkel) {
+        // Deep sculpted cervical spine + bone neck struts (NOT a thin llama pole!)
+        const neckSpine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.7, 0.28), boneMat);
+        neckSpine.position.set(0, 0.34, 0);
+        neckTilt.add(neckSpine);
+        for (let v = 0; v < 4; v++) {
+          const vert = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.34), boneShadeMat);
+          vert.position.set(0, 0.12 + v * 0.16, -0.02);
+          neckTilt.add(vert);
+        }
+      } else {
+        // Real Minecraft Horse neck is DEEP front-to-back (4x12x7px proportions)!
+        const neckMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.7, 0.4), primaryMat);
+        neckMesh.position.set(0, 0.34, 0);
+        const mane = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.12), secondaryMat);
+        mane.position.set(0, 0.36, -0.22);
+        neckTilt.add(neckMesh, mane);
       }
 
-      // Angled Horse Head flowing seamlessly out of neck!
+      // Authentic Downward-Sloping Minecraft Horse Head + Tapered Matching Muzzle + SIDE-SET Eyes!
       const head = new THREE.Group();
-      head.position.set(0, 0.72, 0.08);
-      head.rotation.x = 0.22; // slopes cleanly downward like a real Minecraft Horse!
+      head.position.set(0, 0.68, 0.08);
+      head.rotation.x = 0.48; // slopes cleanly downward from neck like a real Minecraft Horse!
 
-      const cranium = boxWithFrontFace(
-        0.3,
-        0.3,
-        0.4,
-        isSkel ? boneMat : primaryMat,
-        faceMat,
-        isSkel ? boneMat : primaryMat,
-        isSkel ? darkBoneMat : primaryMat
-      );
+      const headMat = isSkel ? boneMat : primaryMat;
+      const muzzleMat = isSkel ? boneMat : primaryMat;
+      const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.32, 0.4), headMat);
       cranium.position.set(0, 0.04, 0.06);
 
-      // Sleek tapered Horse muzzle extending smoothly forward!
-      const muzzle = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 0.21, 0.34),
-        isSkel ? darkBoneMat : primaryMat
-      );
-      muzzle.position.set(0, -0.02, 0.38);
-      if (isSkel) {
-        const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.3), boneMat);
-        jaw.position.set(0, -0.15, 0.32);
-        head.add(jaw);
-      } else {
-        const nosMat = new THREE.MeshLambertMaterial({ color: 0x261a14 });
-        const nL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.03), nosMat);
-        nL.position.set(-0.07, 0.02, 0.55);
-        const nR = nL.clone();
-        nR.position.x = 0.07;
-        head.add(nL, nR);
+      // Matching-color tapered Horse muzzle (NO contrasting dark grey llama nose!)
+      const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.21, 0.34), muzzleMat);
+      muzzle.position.set(0, -0.03, 0.38);
+
+      // Subtle white forehead blaze strip on Horse
+      if (mobId === 'horse') {
+        const blazeStrip = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.16, 0.03),
+          new THREE.MeshLambertMaterial({ color: 0xf5f5f4 })
+        );
+        blazeStrip.position.set(0, 0.09, 0.255);
+        head.add(blazeStrip);
       }
 
-      // Pointy Horse (or long Donkey/Mule) Ears perched cleanly at back of skull!
-      const earH = isLongEar ? 0.36 : 0.2;
+      // Authentic SIDE-SET Equine Eyes on LEFT & RIGHT flanks of skull (exact Minecraft Horse!)
+      ([-1, 1] as const).forEach((side) => {
+        const eyeBox = new THREE.Mesh(
+          new THREE.BoxGeometry(0.03, isSkel ? 0.11 : 0.08, isSkel ? 0.12 : 0.09),
+          sideEyeMat
+        );
+        eyeBox.position.set(side * 0.15, 0.08, 0.11);
+        head.add(eyeBox);
+        if (!isSkel) {
+          const glint = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.03, 0.03), eyeGlintMat);
+          glint.position.set(side * 0.151, 0.1, 0.135);
+          head.add(glint);
+        }
+      });
+
+      // Crisp dark nostrils at tip of snout (+ bone lower jaw on Skeleton Horse)
+      const nosMat = new THREE.MeshLambertMaterial({ color: isSkel ? 0x14171c : 0x261a14 });
+      const nL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, 0.03), nosMat);
+      nL.position.set(-0.065, 0.01, 0.55);
+      const nR = nL.clone();
+      nR.position.x = 0.065;
+      head.add(nL, nR);
+
+      if (isSkel) {
+        const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.065, 0.32), boneShadeMat);
+        jaw.position.set(0, -0.17, 0.34);
+        head.add(jaw);
+      }
+
+      // Pointed Horse (or long Donkey/Mule) Ears angled slightly back!
+      const earH = isLongEar ? 0.36 : 0.19;
       const earMat = isSkel ? boneMat : secondaryMat;
-      const eL = new THREE.Mesh(new THREE.BoxGeometry(0.08, earH, 0.07), earMat);
-      eL.position.set(-0.11, 0.2 + earH / 2 - 0.04, -0.08);
+      const eL = new THREE.Mesh(new THREE.BoxGeometry(0.075, earH, 0.075), earMat);
+      eL.position.set(-0.1, 0.21 + earH / 2 - 0.04, -0.08);
+      eL.rotation.x = -0.22;
       const eR = eL.clone();
-      eR.position.x = 0.11;
+      eR.position.x = 0.1;
       head.add(cranium, muzzle, eL, eR);
 
-      neckGroup.add(head);
-      modelGroup.add(neckGroup);
-      animParts.head = neckGroup;
+      neckTilt.add(head);
+      neckPivot.add(neckTilt);
+      modelGroup.add(neckPivot);
+      animParts.head = neckPivot;
 
       // Flowing angled Horse Tail
       const tail = new THREE.Group();
-      tail.position.set(0, 1.06, -0.62);
+      tail.position.set(0, 1.08, -0.68);
       const tMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(isSkel ? 0.08 : 0.14, 0.58, isSkel ? 0.08 : 0.14),
+        new THREE.BoxGeometry(isSkel ? 0.08 : 0.14, 0.62, isSkel ? 0.08 : 0.14),
         isSkel ? boneMat : secondaryMat
       );
-      tMesh.position.set(0, -0.26, -0.1);
+      tMesh.position.set(0, -0.28, -0.1);
       tMesh.rotation.x = 0.36;
       tail.add(tMesh);
       modelGroup.add(tail);
@@ -697,10 +1234,10 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
 
       // 4 Tall Slender Horse Legs + Hooves!
       const legs: THREE.Group[] = [];
-      [0.44, -0.44].forEach((z) => {
-        [-0.2, 0.2].forEach((x) => {
+      [0.48, -0.48].forEach((z) => {
+        [-0.21, 0.21].forEach((x) => {
           const p = new THREE.Group();
-          p.position.set(x, 0.72, z);
+          p.position.set(x, 0.74, z);
           const upper = new THREE.Mesh(
             new THREE.BoxGeometry(isSkel ? 0.11 : 0.16, 0.62, isSkel ? 0.11 : 0.16),
             isSkel ? boneMat : primaryMat
@@ -710,7 +1247,7 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
             new THREE.BoxGeometry(isSkel ? 0.12 : 0.17, 0.12, isSkel ? 0.12 : 0.17),
             hoofMat
           );
-          hoof.position.y = -0.66;
+          hoof.position.y = -0.68;
           p.add(upper, hoof);
           modelGroup.add(p);
           legs.push(p);
@@ -890,7 +1427,7 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
       const headD = isFrog ? 0.52 : isEquine ? 0.44 : isGoat ? 0.52 : 0.42;
 
       const headSideMat =
-        isPanda || isPolarBear || isMooshroom || isGoat ? primaryMat : secondaryMat;
+        isPanda || isPolarBear || isMooshroom || isGoat || isTurtle ? primaryMat : secondaryMat;
       const skull = boxWithFrontFace(headW, headH, headD, headSideMat, faceMat);
       if (isHoglin) skull.rotation.x = 0.42;
       head.add(skull);
@@ -1133,12 +1670,35 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
       const bootMat = new THREE.MeshLambertMaterial({
         map: getPixelShadedTexture(0x3b2618, 'cloth', 862),
       });
+      const piglinSkinMat = new THREE.MeshLambertMaterial({
+        map: getPixelShadedTexture(
+          mobId === 'zombified-piglin' ? 0xd6969d : 0xe8a88a,
+          'skin',
+          863
+        ),
+      });
+      const piglinTunicMat = new THREE.MeshLambertMaterial({
+        map: getPixelShadedTexture(
+          mobId === 'piglin-brute'
+            ? 0x242028
+            : mobId === 'zombified-piglin'
+              ? 0x62432c
+              : 0x4e2d1a,
+          'cloth',
+          864
+        ),
+      });
+      const goldBracerMat = new THREE.MeshLambertMaterial({
+        color: 0xfacc15,
+        emissive: 0x854d0e,
+        emissiveIntensity: 0.22,
+      });
 
       const body = boxWithFrontFace(
         bodyW,
         bodyH,
         isSculk ? 0.46 : 0.34,
-        isIllagerOrTrader ? bodyTexMat : primaryMat,
+        isIllagerOrTrader || isPiglin ? bodyTexMat : primaryMat,
         bodyTexMat
       );
       body.position.set(0, bodyY, 0);
@@ -1168,7 +1728,7 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
         : isIllagerOrTrader
           ? illagerSkinMat
           : isPiglin
-            ? primaryMat
+            ? piglinSkinMat
             : secondaryMat;
       const skull = boxWithFrontFace(headW, headH, 0.5, headSideMat, faceMat);
       skull.position.y = headH / 2;
@@ -1193,13 +1753,10 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
       }
 
       if (isPiglin) {
-        // Authentic Minecraft Piglin: protruding 3D snout with nostrils + ivory tusks + floppy side ears!
+        // Authentic Minecraft Piglin: protruding 3D snout with nostrils + ivory tusks + floppy peach-pink ears!
         const snoutGroup = new THREE.Group();
         snoutGroup.position.set(0, 0.15, 0.27);
-        const snoutBox = new THREE.Mesh(
-          new THREE.BoxGeometry(0.24, 0.17, 0.08),
-          new THREE.MeshLambertMaterial({ color: mobId === 'piglin-brute' ? 0xd99b7e : 0xe8a88a })
-        );
+        const snoutBox = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.08), piglinSkinMat);
         const nosMat = new THREE.MeshLambertMaterial({ color: 0x4a231c });
         const nL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.03), nosMat);
         nL.position.set(-0.06, 0, 0.04);
@@ -1216,7 +1773,7 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
         const makeEar = (side: -1 | 1) => {
           const ep = new THREE.Group();
           ep.position.set(side * 0.26, 0.36, 0);
-          const em = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.26, 0.2), primaryMat);
+          const em = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.26, 0.2), piglinSkinMat);
           em.position.y = -0.12;
           em.rotation.z = side * 0.38;
           ep.add(em);
@@ -1298,9 +1855,37 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
           p.position.set(side * (bodyW / 2 + 0.14), bodyY + bodyH / 2 - 0.08, 0);
           const armH = isSculk ? 1.12 : isCreaking ? 1.08 : 0.74;
           const armW = isSculk ? 0.28 : isCreaking ? 0.16 : 0.22;
-          const m = new THREE.Mesh(new THREE.BoxGeometry(armW, armH, armW), primaryMat);
+          const armBaseMat = isPiglin ? piglinSkinMat : primaryMat;
+          const m = new THREE.Mesh(new THREE.BoxGeometry(armW, armH, armW), armBaseMat);
           m.position.y = -(armH / 2) + 0.06;
           p.add(m);
+          if (isPiglin) {
+            if (mobId === 'piglin' || mobId === 'piglin-brute') {
+              const sleeve = new THREE.Mesh(
+                new THREE.BoxGeometry(armW + 0.02, 0.3, armW + 0.02),
+                piglinTunicMat
+              );
+              sleeve.position.y = -0.08;
+              p.add(sleeve);
+            }
+            if (mobId === 'piglin-brute' && side === -1) {
+              // Iconic Piglin Brute gleaming golden forearm bracer!
+              const bracer = new THREE.Mesh(
+                new THREE.BoxGeometry(armW + 0.03, 0.22, armW + 0.03),
+                goldBracerMat
+              );
+              bracer.position.y = -0.42;
+              p.add(bracer);
+            } else if (mobId === 'zombified-piglin') {
+              // Rotten green moss patch on Zombified Piglin forearm
+              const rotPatch = new THREE.Mesh(
+                new THREE.BoxGeometry(armW + 0.015, 0.2, armW + 0.015),
+                new THREE.MeshLambertMaterial({ color: 0x5c7a38 })
+              );
+              rotPatch.position.y = side === 1 ? -0.34 : -0.18;
+              p.add(rotPatch);
+            }
+          }
           if (side === 1 && (cfg.feature === 'axe' || cfg.feature === 'crossbow' || mobId === 'zombified-piglin')) {
             const handleMat = new THREE.MeshLambertMaterial({ color: 0x6b4423 });
             const metalMat =
@@ -1343,18 +1928,32 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
         animParts.arms = arms;
       }
 
-      // Legs (Dark leather boots for Wandering Trader / Witch / Illagers — NO yellow legs!)
+      // Legs (Authentic dark leather/charcoal pants for Piglins, dark boots for Villagers/Illagers — NO yellow/neon legs!)
       const legH = isCreaking ? 0.82 : 0.68;
-      const legMat = isIllagerOrTrader ? bootMat : secondaryMat;
+      const legMat = isIllagerOrTrader
+        ? bootMat
+        : mobId === 'zombified-piglin'
+          ? piglinSkinMat
+          : isPiglin
+            ? piglinTunicMat
+            : secondaryMat;
       const legs = [-0.15, 0.15].map((x) => {
         const p = new THREE.Group();
         p.position.set(x, legH, 0);
-        const m = new THREE.Mesh(
-          new THREE.BoxGeometry(isSculk ? 0.3 : isCreaking ? 0.16 : 0.23, legH, 0.23),
-          legMat
-        );
+        const legW = isSculk ? 0.3 : isCreaking ? 0.16 : 0.23;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(legW, legH, 0.23), legMat);
         m.position.y = -legH / 2;
         p.add(m);
+        if (mobId === 'zombified-piglin') {
+          // Tattered brown leather loincloth wrap at top of legs + rotten green shin cuff
+          const clothTop = new THREE.Mesh(new THREE.BoxGeometry(legW + 0.02, 0.24, 0.25), piglinTunicMat);
+          clothTop.position.y = -0.12;
+          p.add(clothTop);
+        } else if (mobId === 'piglin' || mobId === 'piglin-brute') {
+          const boot = new THREE.Mesh(new THREE.BoxGeometry(legW + 0.015, 0.18, 0.245), bootMat);
+          boot.position.y = -legH + 0.09;
+          p.add(boot);
+        }
         modelGroup.add(p);
         return p;
       });
@@ -1985,15 +2584,17 @@ export function createWikiMobRig(cfg: WikiModelConfig, mobId = 'generic'): WikiM
       }
       if (animParts.bodyBounce) {
         const baseY =
-          mobId === 'breeze'
-            ? 1.38
-            : mobId === 'ghast'
-              ? 1.35
-              : arch === 'cube'
-                ? 0.54
-                : arch === 'aquatic'
-                  ? 0.85
-                  : 1.12;
+          mobId === 'breeze' || mobId === 'blaze'
+            ? 1.42
+            : mobId === 'pufferfish'
+              ? 0.88
+              : mobId === 'ghast'
+                ? 1.35
+                : arch === 'cube'
+                  ? 0.54
+                  : arch === 'aquatic'
+                    ? 0.85
+                    : 1.12;
         animParts.bodyBounce.position.y =
           baseY + Math.sin(elapsed * (2.6 + m.action * 2.8)) * (0.12 + m.action * 0.16);
       }
