@@ -1,5 +1,16 @@
 import * as THREE from 'three';
 import { getPixelShadedTexture } from '../textures/voxelTextures';
+import {
+  getIronGolemFaceTexture,
+  getIronGolemChestTexture,
+  getPigFaceTexture,
+  getPigSnoutTexture,
+  getCowFaceTexture,
+  getCowBodyTexture,
+  getCatFaceTexture,
+  getCatBodyTexture,
+  getWolfFaceTexture,
+} from '../textures/mobFaceTextures';
 
 function createSensesRing(colorHex: number, eyeY: number, radius = 1.15) {
   const g = new THREE.Group();
@@ -55,30 +66,28 @@ export function createIronGolemRig(scale = 1): IronGolemRig {
   const ironLight = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xd9d4cc, 'iron', 601) });
   const ironMid = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xbcb5aa, 'iron', 602) });
   const ironDark = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x8c8478, 'iron', 603) });
+  const ironFaceMat = new THREE.MeshLambertMaterial({ map: getIronGolemFaceTexture() });
+  const ironChestMat = new THREE.MeshLambertMaterial({ map: getIronGolemChestTexture() });
   const vineMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x4f7d3a, 'fur', 604) });
-  const eyeMat = new THREE.MeshLambertMaterial({
-    color: 0xd94632,
-    emissive: 0x8f1d14,
-    emissiveIntensity: 0.5,
-  });
   const crackMat = new THREE.MeshBasicMaterial({ color: 0x262320 });
-  const flashMats = [ironLight, ironMid, ironDark];
+  const flashMats = [ironLight, ironMid, ironDark, ironFaceMat, ironChestMat];
 
-  // Broad upper torso
+  // Broad upper torso with riveted & mossy chest plate
   const torso = new THREE.Group();
   torso.position.set(0, 1.62, 0);
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.72, 0.58), ironLight);
+  const chest = new THREE.Mesh(
+    new THREE.BoxGeometry(1.06, 0.72, 0.58),
+    [ironLight, ironLight, ironLight, ironDark, ironChestMat, ironChestMat]
+  );
   chest.position.y = 0.24;
   const waist = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.38), ironDark);
   waist.position.y = -0.28;
   torso.add(chest, waist);
 
-  // Mossy vines wrapped across chest & shoulder
-  const vine1 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.52, 0.61), vineMat);
-  vine1.position.set(-0.26, 0.24, 0);
-  const vine2 = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.18, 0.61), vineMat);
-  vine2.position.set(0.18, 0.08, 0);
-  torso.add(vine1, vine2);
+  // Raised 3D mossy vine straps across shoulder & side
+  const vine1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.61), vineMat);
+  vine1.position.set(-0.34, 0.32, 0);
+  torso.add(vine1);
 
   // Cracks overlay (shows when damaged!)
   const cracksGroup = new THREE.Group();
@@ -97,20 +106,19 @@ export function createIronGolemRig(scale = 1): IronGolemRig {
   c3.visible = false;
   torso.add(cracksGroup);
 
-  // Head (Villager brow + nose + glowing red eyes)
+  // Head (Authentic 16x16 mossy iron face + overhanging brow ridge + hanging Villager iron nose!)
   const head = new THREE.Group();
   head.position.set(0, 0.62, 0.12);
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.5), ironLight);
+  const skull = new THREE.Mesh(
+    new THREE.BoxGeometry(0.5, 0.6, 0.5),
+    [ironLight, ironLight, ironLight, ironDark, ironFaceMat, ironLight]
+  );
   skull.position.y = 0.26;
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.11, 0.12), ironDark);
-  brow.position.set(0, 0.36, 0.24);
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 0.14), ironMid);
-  nose.position.set(0, 0.14, 0.28);
-  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.05), eyeMat);
-  eyeL.position.set(-0.13, 0.27, 0.25);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 0.13;
-  head.add(skull, brow, nose, eyeL, eyeR);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.09, 0.09), ironDark);
+  brow.position.set(0, 0.37, 0.25);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.25, 0.14), ironMid);
+  nose.position.set(0, 0.13, 0.29);
+  head.add(skull, brow, nose);
   torso.add(head);
 
   // Massive long arms
@@ -226,12 +234,12 @@ export function createPigRig(scale = 1): PigRig {
 
   const pinkMain = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xf4a4b4, 'skin', 611) });
   const pinkDark = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xd97d90, 'skin', 612) });
-  const snoutMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xf7b8c4, 'skin', 613) });
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x241a1d });
-  const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const pigFaceMat = new THREE.MeshLambertMaterial({ map: getPigFaceTexture() });
+  const pigSnoutFrontMat = new THREE.MeshLambertMaterial({ map: getPigSnoutTexture() });
+  const snoutSideMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xf7b8c4, 'skin', 613) });
   const saddleMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x854d27, 'cloth', 614) });
   const strapMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x4a2a14, 'cloth', 615) });
-  const flashMats = [pinkMain, pinkDark, snoutMat];
+  const flashMats = [pinkMain, pinkDark, pigFaceMat, pigSnoutFrontMat, snoutSideMat];
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.94), pinkMain);
   body.position.set(0, 0.56, 0);
@@ -252,34 +260,28 @@ export function createPigRig(scale = 1): PigRig {
   saddleGroup.visible = false;
   root.add(saddleGroup);
 
-  // Head + protruding snout + cute side-set eyes
+  // Classic Minecraft Pig Head (16x16 wide-set eyes + textured 3D protruding snout!)
   const head = new THREE.Group();
   head.position.set(0, 0.72, 0.48);
-  const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), pinkMain);
+  const headBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.48, 0.48, 0.48),
+    [pinkMain, pinkMain, pinkMain, pinkDark, pigFaceMat, pinkMain]
+  );
   headBox.position.set(0, 0.04, 0.18);
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.1), snoutMat);
-  snout.position.set(0, -0.04, 0.44);
-  const nL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.04), darkMat);
-  nL.position.set(-0.06, -0.04, 0.49);
-  const nR = nL.clone();
-  nR.position.x = 0.06;
+  const snout = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.18, 0.1),
+    [snoutSideMat, snoutSideMat, snoutSideMat, pinkDark, pigSnoutFrontMat, snoutSideMat]
+  );
+  snout.position.set(0, -0.05, 0.46);
 
-  // Classic Minecraft Pig eyes (white inside, black outside)
-  const ewL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.04), whiteMat);
-  ewL.position.set(-0.13, 0.1, 0.42);
-  const ebL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.04), darkMat);
-  ebL.position.set(-0.19, 0.1, 0.42);
-  const ewR = ewL.clone();
-  ewR.position.x = 0.13;
-  const ebR = ebL.clone();
-  ebR.position.x = 0.19;
-
-  const earL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.08), pinkDark);
-  earL.position.set(-0.24, 0.2, 0.12);
+  const earL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.07), pinkDark);
+  earL.position.set(-0.24, 0.2, 0.14);
+  earL.rotation.z = 0.25;
   const earR = earL.clone();
   earR.position.x = 0.24;
+  earR.rotation.z = -0.25;
 
-  head.add(headBox, snout, nL, nR, ewL, ebL, ewR, ebR, earL, earR);
+  head.add(headBox, snout, earL, earR);
   root.add(head);
 
   const makeLeg = (x: number, z: number) => {
@@ -340,44 +342,41 @@ export function createCowRig(scale = 1): CowRig {
 
   const brownMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x5c3d28, 'fur', 621) });
   const whiteMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xebe6df, 'fur', 622) });
+  const cowBodyMat = new THREE.MeshLambertMaterial({ map: getCowBodyTexture() });
+  const cowFaceMat = new THREE.MeshLambertMaterial({ map: getCowFaceTexture() });
   const hornMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x9e9589, 'stone', 623) });
   const snoutMat = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xc8b8a8, 'skin', 624) });
   const udderMat = new THREE.MeshLambertMaterial({ color: 0xe6a1b0 });
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x1a1512 });
-  const flashMats = [brownMat, whiteMat, snoutMat];
+  const flashMats = [brownMat, whiteMat, cowBodyMat, cowFaceMat, snoutMat];
 
-  // Torso with spotted patches
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.62, 1.08), brownMat);
+  // Torso with authentic 16x16 organic white patches
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.72, 0.62, 1.08),
+    [cowBodyMat, cowBodyMat, cowBodyMat, brownMat, cowBodyMat, cowBodyMat]
+  );
   body.position.set(0, 0.92, 0);
-  const spot1 = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.28, 0.36), whiteMat);
-  spot1.position.set(0, 1.0, 0.14);
-  const spot2 = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.24, 0.32), whiteMat);
-  spot2.position.set(0, 0.84, -0.32);
   const udder = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.3), udderMat);
   udder.position.set(0, 0.56, -0.26);
   const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.36, 0.08), brownMat);
   tail.position.set(0, 0.9, -0.58);
   tail.rotation.x = 0.22;
-  root.add(body, spot1, spot2, udder, tail);
+  root.add(body, udder, tail);
 
-  // Head + Horns + Snout
+  // Head (16x16 Cow face with white forehead blaze + 3D blocky horns + subtle muzzle)
   const head = new THREE.Group();
   head.position.set(0, 1.16, 0.54);
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.38), brownMat);
+  const skull = new THREE.Mesh(
+    new THREE.BoxGeometry(0.48, 0.48, 0.38),
+    [brownMat, brownMat, brownMat, brownMat, cowFaceMat, brownMat]
+  );
   skull.position.set(0, 0.04, 0.18);
-  const blaze = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 0.4), whiteMat);
-  blaze.position.set(0, 0.1, 0.18);
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.12), snoutMat);
-  snout.position.set(0, -0.08, 0.39);
-  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), darkMat);
-  eyeL.position.set(-0.18, 0.1, 0.38);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 0.18;
-  const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.08), hornMat);
-  hornL.position.set(-0.26, 0.32, 0.14);
+  const hornL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.19, 0.07), hornMat);
+  hornL.position.set(-0.26, 0.28, 0.14);
+  hornL.rotation.z = 0.12;
   const hornR = hornL.clone();
   hornR.position.x = 0.26;
-  head.add(skull, blaze, snout, eyeL, eyeR, hornL, hornR);
+  hornR.rotation.z = -0.12;
+  head.add(skull, hornL, hornR);
   root.add(head);
 
   const makeLeg = (x: number, z: number) => {
@@ -440,26 +439,20 @@ export function createCatRig(scale = 1): CatRig {
   const furOrange = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xeb8c34, 'fur', 631) });
   const furStripe = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xb85b18, 'fur', 632) });
   const furCream = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xfef3c7, 'fur', 633) });
-  const greenEye = new THREE.MeshLambertMaterial({
-    color: 0x4ade80,
-    emissive: 0x15803d,
-    emissiveIntensity: 0.35,
-  });
+  const catBodyMat = new THREE.MeshLambertMaterial({ map: getCatBodyTexture() });
+  const catFaceMat = new THREE.MeshLambertMaterial({ map: getCatFaceTexture() });
   const noseMat = new THREE.MeshLambertMaterial({ color: 0xf472b6 });
   const collarMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
-  const flashMats = [furOrange, furStripe, furCream];
+  const flashMats = [furOrange, furStripe, furCream, catBodyMat, catFaceMat];
 
   const torsoGroup = new THREE.Group();
   torsoGroup.position.set(0, 0.36, 0);
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.72), furOrange);
-  const stripe1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.1), furStripe);
-  stripe1.position.set(0, 0.06, 0.14);
-  const stripe2 = stripe1.clone();
-  stripe2.position.z = -0.14;
-  const belly = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.64), furCream);
-  belly.position.y = -0.11;
-  torsoGroup.add(body, stripe1, stripe2, belly);
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.26, 0.72),
+    [catBodyMat, catBodyMat, catBodyMat, furCream, furOrange, furOrange]
+  );
+  torsoGroup.add(body);
 
   // Red tamed collar
   const collar = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.28, 0.09), collarMat);
@@ -467,31 +460,33 @@ export function createCatRig(scale = 1): CatRig {
   collar.visible = false;
   torsoGroup.add(collar);
 
-  // Head + pointy ears + green eyes
+  // Head (16x16 Tabby face with emerald slit eyes + cute 3D protruding muzzle + pointy ears)
   const head = new THREE.Group();
   head.position.set(0, 0.12, 0.42);
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.28), furOrange);
-  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.1), furCream);
-  muzzle.position.set(0, -0.05, 0.16);
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.04), noseMat);
-  nose.position.set(0, -0.02, 0.21);
-  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.04), greenEye);
-  eyeL.position.set(-0.08, 0.03, 0.14);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 0.08;
+  const skull = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.24, 0.28),
+    [furOrange, furOrange, catBodyMat, furCream, catFaceMat, furOrange]
+  );
+  const muzzle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.08), furCream);
+  muzzle.position.set(0, -0.06, 0.16);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.03), noseMat);
+  nose.position.set(0, -0.035, 0.2);
   const earL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.06), furStripe);
   earL.position.set(-0.1, 0.16, 0.02);
   const earR = earL.clone();
   earR.position.x = 0.1;
-  head.add(skull, muzzle, nose, eyeL, eyeR, earL, earR);
+  head.add(skull, muzzle, nose, earL, earR);
   torsoGroup.add(head);
 
-  // Long articulated swishing tail
+  // 2-segment articulated swishing cat tail
   const tailPivot = new THREE.Group();
   tailPivot.position.set(0, 0.08, -0.35);
-  const tailSeg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.48), furStripe);
-  tailSeg.position.set(0, 0, -0.22);
-  tailPivot.add(tailSeg);
+  const tailSeg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.32), furStripe);
+  tailSeg.position.set(0, 0, -0.15);
+  const tailTip = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.24), furOrange);
+  tailTip.position.set(0, 0.05, -0.38);
+  tailTip.rotation.x = 0.35;
+  tailPivot.add(tailSeg, tailTip);
   torsoGroup.add(tailPivot);
 
   root.add(torsoGroup);
@@ -577,10 +572,12 @@ export function createWolfRig(scale = 1): WolfRig {
 
   const furLight = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0xd8dee6, 'fur', 641) });
   const furDark = new THREE.MeshLambertMaterial({ map: getPixelShadedTexture(0x9aa4b2, 'fur', 642) });
+  const wolfFaceCalm = getWolfFaceTexture(false);
+  const wolfFaceAngry = getWolfFaceTexture(true);
+  const wolfFaceMat = new THREE.MeshLambertMaterial({ map: wolfFaceCalm });
   const noseMat = new THREE.MeshLambertMaterial({ color: 0x1e2229 });
-  const eyeMat = new THREE.MeshLambertMaterial({ color: 0x161b24 });
   const collarMat = new THREE.MeshLambertMaterial({ color: 0xef4444 });
-  const flashMats = [furLight, furDark];
+  const flashMats = [furLight, furDark, wolfFaceMat];
 
   const torsoGroup = new THREE.Group();
   torsoGroup.position.set(0, 0.5, 0);
@@ -598,23 +595,22 @@ export function createWolfRig(scale = 1): WolfRig {
   collar.visible = false;
   torsoGroup.add(collar);
 
-  // Head + Snout + Pointy Ears + Toggleable Angry Eyes
+  // Head (16x16 dynamic Calm/Angry Wolf face + protruding snout + pointy ears)
   const head = new THREE.Group();
   head.position.set(0, 0.12, 0.48);
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.34), furLight);
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.2), furLight);
-  snout.position.set(0, -0.06, 0.25);
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.05), noseMat);
-  nose.position.set(0, -0.02, 0.36);
-  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.04), eyeMat);
-  eyeL.position.set(-0.1, 0.04, 0.17);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 0.1;
+  const skull = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.36, 0.34),
+    [furLight, furLight, furDark, furLight, wolfFaceMat, furLight]
+  );
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.15, 0.2), furLight);
+  snout.position.set(0, -0.07, 0.25);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.075, 0.05), noseMat);
+  nose.position.set(0, -0.03, 0.36);
   const earL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.14, 0.07), furDark);
   earL.position.set(-0.13, 0.24, 0.02);
   const earR = earL.clone();
   earR.position.x = 0.13;
-  head.add(skull, snout, nose, eyeL, eyeR, earL, earR);
+  head.add(skull, snout, nose, earL, earR);
   torsoGroup.add(head);
 
   // Tail (pitch angle indicates health!)
@@ -652,8 +648,8 @@ export function createWolfRig(scale = 1): WolfRig {
       collar.visible = on;
     },
     setAngry(on: boolean) {
-      eyeMat.color.setHex(on ? 0xff2222 : 0x161b24);
-      eyeMat.emissive.setHex(on ? 0xaa0000 : 0x000000);
+      wolfFaceMat.map = on ? wolfFaceAngry : wolfFaceCalm;
+      wolfFaceMat.needsUpdate = true;
     },
     setSensesVisible(on: boolean) {
       senses.visible = on;

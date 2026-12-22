@@ -13,33 +13,48 @@ export interface CreeperRig {
   updatePose: (opts: { elapsed: number; walking?: number; fuse?: number }) => void;
 }
 
-function makeCreeperTexture(isFace: boolean): THREE.CanvasTexture {
+function makeCreeperTexture(kind: 'face' | 'body' | 'foot'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 16;
   c.height = 16;
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  let seed = isFace ? 501 : 502;
+  let seed = kind === 'face' ? 501 : kind === 'body' ? 502 : 503;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const pal = ['#399e32', '#47b33f', '#2f8529', '#56c44d', '#287323', '#68cf5f'];
+  const pal = ['#399e32', '#47b33f', '#2f8529', '#56c44d', '#287323', '#7bd973', '#a3e69c'];
   for (let y = 0; y < 16; y++) {
     for (let x = 0; x < 16; x++) {
-      ctx.fillStyle = pal[Math.floor(rand() * pal.length)];
+      const r = rand();
+      const idx = r > 0.88 ? 6 : r > 0.72 ? 5 : Math.floor(rand() * 5);
+      ctx.fillStyle = pal[idx];
       ctx.fillRect(x, y, 1, 1);
     }
   }
-  if (isFace) {
-    // Original sharp frowning blocky face
-    ctx.fillStyle = '#0d170d';
-    ctx.fillRect(3, 4, 3, 3);
-    ctx.fillRect(10, 4, 3, 3);
-    ctx.fillRect(6, 7, 4, 3);
-    ctx.fillRect(4, 9, 2, 5);
-    ctx.fillRect(10, 9, 2, 5);
-    ctx.fillRect(6, 10, 4, 2);
+  if (kind === 'face') {
+    // Classic high-contrast blocky Creeper frown
+    ctx.fillStyle = '#091209';
+    ctx.fillRect(2, 4, 4, 4);
+    ctx.fillRect(10, 4, 4, 4);
+    ctx.fillRect(6, 7, 4, 4);
+    ctx.fillRect(4, 9, 2, 6);
+    ctx.fillRect(10, 9, 2, 6);
+    ctx.fillRect(6, 10, 4, 3);
+    // Subtle dark pixel depth around eyes
+    ctx.fillStyle = '#1b3d18';
+    ctx.fillRect(2, 3, 4, 1);
+    ctx.fillRect(10, 3, 4, 1);
+  } else if (kind === 'foot') {
+    // Classic dark Creeper toe-claw stripes along the bottom of each foot!
+    ctx.fillStyle = '#122411';
+    ctx.fillRect(0, 12, 4, 4);
+    ctx.fillRect(6, 12, 4, 4);
+    ctx.fillRect(12, 12, 4, 4);
+    ctx.fillStyle = '#1f421d';
+    ctx.fillRect(4, 13, 2, 3);
+    ctx.fillRect(10, 13, 2, 3);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.magFilter = THREE.NearestFilter;
@@ -50,13 +65,15 @@ function makeCreeperTexture(isFace: boolean): THREE.CanvasTexture {
 
 let cachedBodyTex: THREE.CanvasTexture | null = null;
 let cachedFaceTex: THREE.CanvasTexture | null = null;
+let cachedFootTex: THREE.CanvasTexture | null = null;
 
 /**
  * Original 4-legged blocky 3D Creeper Rig with swelling fuse flash & Charged Lightning Aura!
  */
 export function createCreeperRig(scale = 1): CreeperRig {
-  if (!cachedBodyTex) cachedBodyTex = makeCreeperTexture(false);
-  if (!cachedFaceTex) cachedFaceTex = makeCreeperTexture(true);
+  if (!cachedBodyTex) cachedBodyTex = makeCreeperTexture('body');
+  if (!cachedFaceTex) cachedFaceTex = makeCreeperTexture('face');
+  if (!cachedFootTex) cachedFootTex = makeCreeperTexture('foot');
 
   const root = new THREE.Group();
   root.scale.setScalar(scale);
@@ -66,7 +83,8 @@ export function createCreeperRig(scale = 1): CreeperRig {
 
   const bodyMat = new THREE.MeshLambertMaterial({ map: cachedBodyTex });
   const faceMat = new THREE.MeshLambertMaterial({ map: cachedFaceTex });
-  const materials = [bodyMat, faceMat];
+  const footMat = new THREE.MeshLambertMaterial({ map: cachedFootTex });
+  const materials = [bodyMat, faceMat, footMat];
 
   // Tall blocky torso (0.48 x 0.78 x 0.30)
   const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.78, 0.3), bodyMat);
@@ -95,7 +113,10 @@ export function createCreeperRig(scale = 1): CreeperRig {
   for (const [lx, lz] of legCoords) {
     const pivot = new THREE.Group();
     pivot.position.set(lx, 0.44, lz);
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.44, 0.24), bodyMat);
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.44, 0.24),
+      [footMat, footMat, bodyMat, bodyMat, footMat, footMat]
+    );
     mesh.position.y = -0.22;
     pivot.add(mesh);
     bodyGroup.add(pivot);

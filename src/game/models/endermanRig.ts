@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getVoxelTextures } from '../textures/voxelTextures';
+import { getEndermanSkinTexture } from '../textures/mobFaceTextures';
 
 export interface EndermanRig {
   root: THREE.Group;
@@ -28,8 +29,10 @@ export function createEndermanRig(scale = 1): EndermanRig {
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x15131f });
-  const trimMat = new THREE.MeshLambertMaterial({ color: 0x1e1a2e });
+  const skinTex = getEndermanSkinTexture();
+  const darkMat = new THREE.MeshLambertMaterial({ map: skinTex });
+  const trimMat = new THREE.MeshLambertMaterial({ map: skinTex, color: 0xd8d0ea });
+  const throatMat = new THREE.MeshBasicMaterial({ color: 0x3b0764 });
   const materials = [darkMat, trimMat];
 
   // Long slender legs (1.42 tall!)
@@ -71,6 +74,12 @@ export function createEndermanRig(scale = 1): EndermanRig {
   };
   head.add(makeEye(-0.13), makeEye(0.13));
 
+  // Glowing violet inner mouth cavity revealed when the jaw unhinges!
+  const innerMouth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.36), throatMat);
+  innerMouth.position.set(0, 0.07, 0.04);
+  innerMouth.visible = false;
+  head.add(innerMouth);
+
   // Unhinging lower jaw (drops down dramatically when stared at!)
   const jaw = new THREE.Group();
   jaw.position.set(0, 0.06, 0);
@@ -78,6 +87,25 @@ export function createEndermanRig(scale = 1): EndermanRig {
   jaw.add(jawBlock);
   head.add(jaw);
   root.add(head);
+
+  // Signature floating violet Ender particles orbiting the body
+  const enderParticles: { mesh: THREE.Mesh; radius: number; speed: number; yBase: number; phase: number }[] = [];
+  const particleMatA = new THREE.MeshBasicMaterial({ color: 0xc084fc });
+  const particleMatB = new THREE.MeshBasicMaterial({ color: 0xe879f9 });
+  for (let i = 0; i < 6; i++) {
+    const pMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.065, 0.065, 0.065),
+      i % 2 === 0 ? particleMatA : particleMatB
+    );
+    root.add(pMesh);
+    enderParticles.push({
+      mesh: pMesh,
+      radius: 0.48 + (i % 3) * 0.16,
+      speed: 1.1 + (i % 2) * 0.6,
+      yBase: 0.75 + i * 0.34,
+      phase: (i / 6) * Math.PI * 2,
+    });
+  }
 
   // Very long spindly Enderman arms (1.48 long!)
   const makeArm = (x: number) => {
@@ -167,8 +195,20 @@ export function createEndermanRig(scale = 1): EndermanRig {
 
       // Dramatic screaming unhinged jaw & head shiver when stared at!
       jaw.position.y = 0.06 - angry * 0.24;
+      innerMouth.visible = angry > 0.18;
       head.position.x = angry > 0.2 ? Math.sin(elapsed * 55) * 0.05 * angry : 0;
       head.position.y = 2.22 + angry * 0.18;
+
+      // Orbiting violet Ender particles!
+      for (const p of enderParticles) {
+        const ang = elapsed * p.speed * (1 + angry * 1.4) + p.phase;
+        p.mesh.position.set(
+          Math.cos(ang) * p.radius,
+          p.yBase + Math.sin(elapsed * 2.2 + p.phase) * 0.22,
+          Math.sin(ang) * p.radius
+        );
+        p.mesh.rotation.y = ang;
+      }
     },
   };
 }

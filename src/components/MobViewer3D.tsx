@@ -195,7 +195,7 @@ export function MobViewer3D({ mobId, villagerProfession }: MobViewer3DProps) {
     const cow = mobId === 'cow' ? createCowRig(1.0) : null;
     const cat = mobId === 'cat' ? createCatRig(1.0) : null;
     const wolf = mobId === 'wolf' ? createWolfRig(1.0) : null;
-    const wikiRig = wikiEntry ? createWikiMobRig(wikiEntry.model) : null;
+    const wikiRig = wikiEntry ? createWikiMobRig(wikiEntry.model, mobId) : null;
 
     [zombie, skeleton, creeper, enderman, villager, golem, pig, cow, cat, wolf, wikiRig].forEach((r) => {
       if (r) scene.add(r.root);

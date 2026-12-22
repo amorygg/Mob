@@ -119,19 +119,19 @@ export function CaveArenaPage() {
     const particles = new ParticleSystem3D(scene);
 
     // Live Underground Cave Mobs!
-    const wardenRig = createWikiMobRig(WIKI_MOB_MAP.warden.model);
+    const wardenRig = createWikiMobRig(WIKI_MOB_MAP.warden.model, 'warden');
     const wardenPos = new THREE.Vector3(24.5, 2.0, 14.5);
     wardenRig.root.position.copy(wardenPos);
     scene.add(wardenRig.root);
     let distractTarget: THREE.Vector3 | null = null;
     let distractTimer = 0;
 
-    const breezeRig = createWikiMobRig(WIKI_MOB_MAP.breeze.model);
+    const breezeRig = createWikiMobRig(WIKI_MOB_MAP.breeze.model, 'breeze');
     const breezePos = new THREE.Vector3(16.0, 2.0, 25.5);
     breezeRig.root.position.copy(breezePos);
     scene.add(breezeRig.root);
 
-    const spiderRig = createWikiMobRig(WIKI_MOB_MAP['cave-spider'].model);
+    const spiderRig = createWikiMobRig(WIKI_MOB_MAP['cave-spider'].model, 'cave-spider');
     const spiderPos = new THREE.Vector3(19.5, 2.0, 21.5);
     spiderRig.root.position.copy(spiderPos);
     scene.add(spiderRig.root);
@@ -141,7 +141,7 @@ export function CaveArenaPage() {
       new THREE.Vector3(7.0, 1.25, 19.0),
       new THREE.Vector3(9.0, 1.25, 21.0),
     ].map((p, idx) => {
-      const rig = createWikiMobRig(WIKI_MOB_MAP.axolotl.model);
+      const rig = createWikiMobRig(WIKI_MOB_MAP.axolotl.model, 'axolotl');
       rig.root.position.copy(p);
       scene.add(rig.root);
       return { rig, base: p, phase: idx * 2.4 };
