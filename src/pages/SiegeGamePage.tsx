@@ -15,10 +15,15 @@ import {
   Skull,
   Sunrise,
   RefreshCw,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { createVillageArena, VillageArena } from '../game/world/villageArena';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createZombieRig, ZombieVariant } from '../game/models/zombieRig';
@@ -48,6 +53,7 @@ interface RadarDot {
 
 export function SiegeGamePage() {
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const { lang } = useTranslation();
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
@@ -95,7 +101,6 @@ export function SiegeGamePage() {
 
   const statusRef = useRef<SiegeStatus>('ready');
   const slotRef = useRef(1);
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{
     useItem: () => void;
     interact: () => void;
@@ -272,6 +277,7 @@ export function SiegeGamePage() {
       rig: ReturnType<typeof createZombieRig>;
       pos: THREE.Vector3;
       vel: THREE.Vector3;
+      yaw: number;
       hp: number;
       helmetDur: number;
       hurtTimer: number;
@@ -302,6 +308,7 @@ export function SiegeGamePage() {
         else if (i % 4 === 1 && waveNum >= 2) variant = 'helmet';
 
         const sp = spawnRingPos();
+        sp.y = arena.getFloorHeight(sp.x, 2.5, sp.z);
         const rig = createZombieRig(1.0, variant);
         rig.root.position.copy(sp);
         scene.add(rig.root);
@@ -311,6 +318,7 @@ export function SiegeGamePage() {
           rig,
           pos: sp,
           vel: new THREE.Vector3(),
+          yaw: 0,
           hp: variant === 'baby' ? 12 : variant === 'helmet' ? 24 : 18,
           helmetDur: variant === 'helmet' ? 100 : 0,
           hurtTimer: 0,
@@ -335,10 +343,7 @@ export function SiegeGamePage() {
     const pos = new THREE.Vector3(15.5, 2.0, 7.2);
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = Math.PI; // facing south (+Z) toward the wooden cottage door
-    let targetPitch = -0.05;
-    let smoothYaw = targetYaw;
-    let smoothPitch = targetPitch;
+    let wasInWater = false;
     let smoothRoll = 0;
     let landDip = 0;
     let smoothFov = 73;
@@ -371,6 +376,17 @@ export function SiegeGamePage() {
     const isInsideCottage = (p: THREE.Vector3) =>
       p.x > 12.2 && p.x < 18.8 && p.z > 4.2 && p.z < 9.9;
 
+    // Safe nudge so closing a door while standing inside its voxel NEVER traps or lifts the player!
+    const nudgeOutOfDoor = (d: (typeof arena.doors)[number]) => {
+      if (Math.floor(pos.x) === d.x && Math.floor(pos.z) === d.z) {
+        if (d.axis === 'x') {
+          pos.x = pos.x < d.x + 0.5 ? d.x - 0.35 : d.x + 1.35;
+        } else {
+          pos.z = pos.z < d.z + 0.5 ? d.z - 0.35 : d.z + 1.35;
+        }
+      }
+    };
+
     // Interact with Wooden Door (repair/barricade) or Iron Side Door (toggle open/close)
     const interactDoor = () => {
       if (statusRef.current !== 'playing') return;
@@ -380,8 +396,9 @@ export function SiegeGamePage() {
       if (distIron < 2.8) {
         ironDoor.broken = !ironDoor.broken; // broken = open!
         ironDoor.mesh.visible = !ironDoor.broken;
+        if (!ironDoor.broken) nudgeOutOfDoor(ironDoor);
         setIronDoorClosed(!ironDoor.broken);
-        soundEngine.playDoorBash(false);
+        soundEngine.playDoorToggle(ironDoor.broken);
         setBannerMsg(
           ironDoor.broken
             ? '🚪 Iron Side Door OPENED! Sprint outside fast and shut it behind you!'
@@ -396,6 +413,7 @@ export function SiegeGamePage() {
         if (woodDoor.hp < woodDoor.maxHp || woodDoor.broken) {
           woodDoor.broken = false;
           woodDoor.mesh.visible = true;
+          nudgeOutOfDoor(woodDoor);
           woodDoor.hp = Math.min(woodDoor.maxHp, woodDoor.hp + 35);
           setDoorIntegrity(Math.round(woodDoor.hp));
           soundEngine.playDoorBash(false);
@@ -467,7 +485,7 @@ export function SiegeGamePage() {
         curBombCd = 6.0;
         setBombCd(6);
         soundEngine.playCureChime();
-        const blastAt = pos.clone().add(new THREE.Vector3(-Math.sin(smoothYaw) * 3.0, 1.2, -Math.cos(smoothYaw) * 3.0));
+        const blastAt = pos.clone().add(new THREE.Vector3(-Math.sin(look.smoothYaw) * 3.0, 1.2, -Math.cos(look.smoothYaw) * 3.0));
         particles.burst(blastAt, 0xff4284, 24, 5.4, 5);
         let hits = 0;
         for (const z of horde) {
@@ -501,9 +519,9 @@ export function SiegeGamePage() {
         setBellCd(11);
         soundEngine.playCureChime();
         const throwTo = new THREE.Vector3(
-          THREE.MathUtils.clamp(pos.x - Math.sin(smoothYaw) * 7.5, 3, 28),
+          THREE.MathUtils.clamp(pos.x - Math.sin(look.smoothYaw) * 7.5, 3, arena.size - 3),
           2.3,
-          THREE.MathUtils.clamp(pos.z - Math.cos(smoothYaw) * 7.5, 13, 28)
+          THREE.MathUtils.clamp(pos.z - Math.cos(look.smoothYaw) * 7.5, 13, arena.size - 3)
         );
         decoyPos = throwTo;
         decoyTimer = 7.5;
@@ -527,17 +545,30 @@ export function SiegeGamePage() {
       }
     };
 
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: Math.PI,
+      initialPitch: -0.05,
+      isPlaying: () => statusRef.current === 'playing',
+      onRightClick: interactDoor,
+      onLeftClick: useActiveItem,
+      onKeyDown: (e) => {
+        if (e.code === 'Digit1') setSelectedSlot(1);
+        if (e.code === 'Digit2') setSelectedSlot(2);
+        if (e.code === 'Digit3') setSelectedSlot(3);
+        if (e.code === 'Digit4') setSelectedSlot(4);
+        if (e.code === 'Digit5') setSelectedSlot(5);
+        if (e.code === 'KeyE') interactDoor();
+      },
+      onWheel: (e) => {
+        setSelectedSlot((prev) => (e.deltaY > 0 ? (prev % 5) + 1 : ((prev + 3) % 5) + 1));
+      },
+    });
+
     apiRef.current = {
       useItem: useActiveItem,
       interact: interactDoor,
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // Drag fallback
-        }
-      },
+      lockPointer: () => look.lockPointer(),
       triggerEndless: () => {
         endlessMode = true;
         sunriseBlend = 0;
@@ -547,52 +578,10 @@ export function SiegeGamePage() {
         curWave++;
         setWave(curWave);
         spawnWaveHorde(curWave);
-        apiRef.current.lockPointer();
+        look.lockPointer();
       },
     };
 
-    let isDragging = false;
-    let wasInWater = false;
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (e.button === 2) {
-        interactDoor();
-        return;
-      }
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) useActiveItem();
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
-    };
-    const onMouseUp = () => {
-      isDragging = false;
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0026;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0023, -1.18, 1.18);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'Digit1') setSelectedSlot(1);
-      if (e.code === 'Digit2') setSelectedSlot(2);
-      if (e.code === 'Digit3') setSelectedSlot(3);
-      if (e.code === 'Digit4') setSelectedSlot(4);
-      if (e.code === 'Digit5') setSelectedSlot(5);
-      if (e.code === 'KeyE') interactDoor();
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
-    const onWheel = (e: WheelEvent) => {
-      if (statusRef.current !== 'playing') return;
-      setSelectedSlot((prev) => (e.deltaY > 0 ? (prev % 5) + 1 : ((prev + 3) % 5) + 1));
-    };
     const onResize = () => {
       if (!container) return;
       const w = container.clientWidth || 960;
@@ -601,14 +590,6 @@ export function SiegeGamePage() {
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
-
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -680,30 +661,28 @@ export function SiegeGamePage() {
           }
         }
 
-        // Smooth camera orientation
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
+        look.update(dt);
 
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
         let strafeInput = 0;
 
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) {
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) {
           wish.add(right);
           strafeInput += 1;
         }
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) {
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) {
           wish.sub(right);
           strafeInput -= 1;
         }
 
-        const crouching = Boolean(keysRef.current['KeyC'] || keysRef.current['ControlLeft']);
+        const crouching = Boolean(look.keys['KeyC'] || look.keys['ControlLeft']);
         const isSprinting =
           !crouching &&
-          Boolean(keysRef.current['ShiftLeft'] || keysRef.current['ShiftRight']) &&
+          Boolean(look.keys['ShiftLeft'] || look.keys['ShiftRight']) &&
           wish.lengthSq() > 0 &&
           curStamina > 5;
 
@@ -714,11 +693,11 @@ export function SiegeGamePage() {
         const accel = onGround ? 15 : 6;
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(maxSpeed);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * accel);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * accel);
+          vel.x = damp(vel.x, wish.x, accel, dt);
+          vel.z = damp(vel.z, wish.z, accel, dt);
         } else {
-          vel.x *= Math.exp(-12 * dt);
-          vel.z *= Math.exp(-12 * dt);
+          vel.x = damp(vel.x, 0, 12, dt);
+          vel.z = damp(vel.z, 0, 12, dt);
         }
 
         const nx = pos.x + vel.x * dt;
@@ -741,14 +720,13 @@ export function SiegeGamePage() {
           }
         }
 
-        // Real floor height + sinking water physics
         const prevVy = vel.y;
         const phys = stepPlayerVerticalPhysics(
           arena,
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
           7.9
@@ -761,9 +739,9 @@ export function SiegeGamePage() {
         landDip *= Math.exp(-12 * dt);
 
         // Smooth crouch eye height & roll/FOV
-        smoothCrouchOffset += ((crouching ? 0.36 : 0) - smoothCrouchOffset) * Math.min(1, dt * 12);
-        smoothRoll += (-strafeInput * 0.03 - smoothRoll) * Math.min(1, dt * 10);
-        smoothFov += ((isSprinting ? 82 : crouching ? 68 : 73) - smoothFov) * Math.min(1, dt * 9);
+        smoothCrouchOffset = damp(smoothCrouchOffset, crouching ? 0.36 : 0, 12, dt);
+        smoothRoll = damp(smoothRoll, -strafeInput * 0.03, 10, dt);
+        smoothFov = damp(smoothFov, isSprinting ? 82 : crouching ? 68 : 73, 9, dt);
         if (Math.abs(camera.fov - smoothFov) > 0.05) {
           camera.fov = smoothFov;
           camera.updateProjectionMatrix();
@@ -842,21 +820,19 @@ export function SiegeGamePage() {
 
           const toGoal = goal.clone().sub(z.pos).setY(0);
           const dist = toGoal.length();
+          let walking = 0;
           if (dist > 1.05) {
+            walking = 1;
             toGoal.normalize();
             const spd = z.variant === 'baby' ? 3.85 : z.variant === 'helmet' ? 2.2 : 2.5;
             const moveX = (toGoal.x * spd + sepX) * dt;
             const moveZ = (toGoal.z * spd + sepZ) * dt;
             if (!arena.isWalkableCollision(z.pos.x + moveX, z.pos.y, z.pos.z)) z.pos.x += moveX;
             if (!arena.isWalkableCollision(z.pos.x, z.pos.y, z.pos.z + moveZ)) z.pos.z += moveZ;
-
-            const strideFreq = z.variant === 'baby' ? 12 : 7;
-            const stride = Math.sin(elapsed * strideFreq + z.seed);
-            z.rig.leftLeg.rotation.x = stride * 0.6;
-            z.rig.rightLeg.rotation.x = -stride * 0.6;
-            z.rig.leftShin.rotation.x = Math.max(0, -stride) * 0.5;
-            z.rig.rightShin.rotation.x = Math.max(0, stride) * 0.5;
           }
+          z.pos.y = damp(z.pos.y, arena.getFloorHeight(z.pos.x, z.pos.y + 0.3, z.pos.z), 14, dt);
+          z.yaw = dampAngle(z.yaw, Math.atan2(goal.x - z.pos.x, goal.z - z.pos.z), 7.5, dt);
+          z.rig.updatePose({ elapsed: elapsed + z.seed * 0.25, walking, attacking: bashingDoor || dist < 2.2 ? 1 : 0 });
 
           // Bash closed wooden door when hoarding outside!
           if (bashingDoor && !woodDoor.broken) {
@@ -887,7 +863,7 @@ export function SiegeGamePage() {
           }
 
           z.rig.root.position.copy(z.pos);
-          z.rig.root.lookAt(goal.x, z.pos.y, goal.z);
+          z.rig.root.rotation.y = z.yaw;
 
           // Attack player if close
           if (z.attackCd > 0) z.attackCd -= dt;
@@ -944,7 +920,7 @@ export function SiegeGamePage() {
           setRadarState({
             px: pos.x,
             pz: pos.z,
-            yaw: smoothYaw,
+            yaw: look.smoothYaw,
             zombies: horde
               .filter((z) => z.alive)
               .map((z) => ({ x: z.pos.x, z: z.pos.z, variant: z.variant })),
@@ -970,8 +946,8 @@ export function SiegeGamePage() {
       const bobX = Math.cos(walkBob * 0.5) * 0.022;
       camera.position.set(pos.x, pos.y + 1.65 - smoothCrouchOffset + bobY - landDip, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
       camera.rotation.z = smoothRoll;
 
       swingAnim = Math.max(0, swingAnim - dt * 5.6);
@@ -992,15 +968,8 @@ export function SiegeGamePage() {
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('wheel', onWheel);
+      look.dispose();
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
   }, [runKey, lang, unlockAchievement, unlockFact]);
@@ -1008,21 +977,35 @@ export function SiegeGamePage() {
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        {/* Top Horde Siege Banner */}
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#4f131b] border border-[#ff6b6b] font-pixel-ui text-[11px] text-[#ffc2c2]">
+        {/* Fixed single-line Top Horde Siege Banner (zero layout shift!) */}
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="px-2 py-0.5 bg-[#4f131b] border border-[#ff6b6b] font-pixel-ui text-[10px] text-[#ffc2c2] shrink-0">
               HORDE SIEGE · WAVE {wave}
             </span>
-            <span className="text-sm sm:text-base text-[#e6edf8] leading-tight">{bannerMsg}</span>
+            <span className="text-xs sm:text-sm text-[#e6edf8] truncate" title={bannerMsg}>
+              {bannerMsg}
+            </span>
           </div>
-          <button onClick={restartSiege} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
-            <RotateCcw className="w-3.5 h-3.5" /> Reset
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <button onClick={restartSiege} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
+              <RotateCcw className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Reset</span>
+            </button>
+          </div>
         </div>
 
         {/* 3D Siege Viewport */}
-        <div className="relative w-full h-[68vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[68vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
           {hurtFlash && (
@@ -1188,6 +1171,15 @@ export function SiegeGamePage() {
               );
             })}
           </div>
+
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {/* READY / VICTORY / DEFEAT OVERLAYS */}
           {status !== 'playing' && (

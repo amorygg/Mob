@@ -11,6 +11,7 @@ export interface DoorState {
   broken: boolean;
   open?: boolean;
   isIron: boolean;
+  axis?: 'z' | 'x';
   mesh: THREE.Mesh;
 }
 
@@ -34,8 +35,9 @@ export interface VillageArena {
     pos: THREE.Vector3,
     maxDist?: number
   ) => 'opened' | 'closed' | 'iron_locked' | 'none';
-  isWalkableCollision: (x: number, y: number, z: number, radius?: number) => boolean;
+  isWalkableCollision: (x: number, y: number, z: number, radius?: number, entityHeight?: number) => boolean;
   getFloorHeight: (x: number, currentY: number, z: number, radius?: number) => number;
+  getCeilingHeight?: (x: number, currentY: number, z: number, entityHeight?: number, radius?: number) => number;
 }
 
 /**
@@ -203,6 +205,7 @@ export function createVillageArena(): VillageArena {
     maxHp: 4,
     broken: false,
     isIron: false,
+    axis: 'z',
     mesh: woodDoorMesh,
   });
 
@@ -219,22 +222,51 @@ export function createVillageArena(): VillageArena {
     maxHp: 999,
     broken: false,
     isIron: true,
+    axis: 'x',
     mesh: ironDoorMesh,
   });
 
   // Properly wall-mounted torches (flush against solid logs & cobblestone walls — ZERO floating!)
-  const torchMounts: TorchMount[] = [
-    // Front faces of the 2 cottage porch oak pillars (x=13, z=12 and x=18, z=12 -> south face z=13.0)
-    { pos: new THREE.Vector3(13.5, 3.6, 13.1), rotX: 0.34, rotZ: 0 },
-    { pos: new THREE.Vector3(18.5, 3.6, 13.1), rotX: 0.34, rotZ: 0 },
-    // Inside cottage mounted on north interior wall (z=4 -> inner face z=5.0)
-    { pos: new THREE.Vector3(15.5, 3.6, 5.1), rotX: 0.34, rotZ: 0 },
-    // Front faces of the cobblestone archway pillars (x=13 & x=18, z=20 -> south face z=21.0)
-    { pos: new THREE.Vector3(13.5, 3.6, 21.1), rotX: 0.34, rotZ: 0 },
-    { pos: new THREE.Vector3(18.5, 3.6, 21.1), rotX: 0.34, rotZ: 0 },
-    // Mounted on the west pillar of the Water Well (x=21, z=17 -> west face x=21.0)
-    { pos: new THREE.Vector3(20.9, 3.8, 17.5), rotX: 0, rotZ: 0.34 },
-  ];
+  const torchMounts: TorchMount[] = [];
+  const addCheckedTorch = (
+    wx: number,
+    wy: number,
+    wz: number,
+    face: 'south' | 'north' | 'west' | 'east' | 'top'
+  ) => {
+    if (!grid.isOpaque(wx, wy, wz)) return;
+    const dx = face === 'east' ? 1 : face === 'west' ? -1 : 0;
+    const dy = face === 'top' ? 1 : 0;
+    const dz = face === 'south' ? 1 : face === 'north' ? -1 : 0;
+    const ax = wx + dx;
+    const ay = wy + dy;
+    const az = wz + dz;
+    if (grid.get(ax, ay, az) !== 'air') return;
+    if (doors.some((d) => d.x === ax && d.z === az && (ay === d.y || ay === d.y + 1))) return;
+
+    if (face === 'south') {
+      torchMounts.push({ pos: new THREE.Vector3(wx + 0.5, wy + 0.6, wz + 1.07), rotX: 0.34, rotZ: 0 });
+    } else if (face === 'north') {
+      torchMounts.push({ pos: new THREE.Vector3(wx + 0.5, wy + 0.6, wz - 0.07), rotX: -0.34, rotZ: 0 });
+    } else if (face === 'west') {
+      torchMounts.push({ pos: new THREE.Vector3(wx - 0.07, wy + 0.6, wz + 0.5), rotX: 0, rotZ: 0.34 });
+    } else if (face === 'east') {
+      torchMounts.push({ pos: new THREE.Vector3(wx + 1.07, wy + 0.6, wz + 0.5), rotX: 0, rotZ: -0.34 });
+    } else {
+      torchMounts.push({ pos: new THREE.Vector3(wx + 0.5, wy + 1.28, wz + 0.5), rotX: 0, rotZ: 0 });
+    }
+  };
+
+  // Front faces of the 2 cottage porch oak pillars (x=13, z=12 and x=18, z=12 -> south face)
+  addCheckedTorch(13, 3, 12, 'south');
+  addCheckedTorch(18, 3, 12, 'south');
+  // Inside cottage mounted on north interior wall (z=4 -> south inner face)
+  addCheckedTorch(15, 3, 4, 'south');
+  // Front faces of the cobblestone archway pillars (x=13 & x=18, z=20 -> south face)
+  addCheckedTorch(13, 3, 20, 'south');
+  addCheckedTorch(18, 3, 20, 'south');
+  // Mounted on the west pillar of the Water Well (x=21, z=17 -> west face)
+  addCheckedTorch(21, 3, 17, 'west');
 
   const isShadedAt = (x: number, y: number, z: number): boolean => {
     const gx = Math.floor(x);
@@ -252,10 +284,16 @@ export function createVillageArena(): VillageArena {
   const isInWater = (x: number, y: number, z: number): boolean => {
     const gx = Math.floor(x);
     const gz = Math.floor(z);
-    const gy = Math.floor(y + 0.15);
-    const b1 = grid.get(gx, gy, gz);
-    const b2 = grid.get(gx, 1, gz);
-    return b1 === 'water' || b1 === 'swampWater' || (y < 2.05 && (b2 === 'water' || b2 === 'swampWater'));
+    const bFeet = grid.get(gx, Math.floor(y + 0.15), gz);
+    const bBody = grid.get(gx, Math.floor(y + 0.75), gz);
+    const b1 = grid.get(gx, 1, gz);
+    return (
+      bFeet === 'water' ||
+      bFeet === 'swampWater' ||
+      bBody === 'water' ||
+      bBody === 'swampWater' ||
+      (y < 2.05 && (b1 === 'water' || b1 === 'swampWater'))
+    );
   };
 
   const toggleNearestDoor = (
@@ -276,13 +314,37 @@ export function createVillageArena(): VillageArena {
     if (!best) return 'none';
     if (best.isIron) return 'iron_locked';
     best.open = !best.open;
-    // Swing hinged wooden door 90 degrees cleanly against the doorframe!
-    best.mesh.rotation.y = best.open ? Math.PI * 0.48 : 0;
-    best.mesh.position.set(
-      best.open ? best.x + 0.12 : best.x + 0.5,
-      best.y + 1.0,
-      best.open ? best.z + 0.92 : best.z + 0.5
-    );
+
+    const axis = best.axis ?? 'z';
+    if (axis === 'x') {
+      best.mesh.rotation.y = best.open ? -Math.PI * 0.48 : 0;
+      best.mesh.position.set(
+        best.open ? best.x + 0.92 : best.x + 0.5,
+        best.y + 1.0,
+        best.open ? best.z + 0.12 : best.z + 0.5
+      );
+    } else {
+      best.mesh.rotation.y = best.open ? Math.PI * 0.48 : 0;
+      best.mesh.position.set(
+        best.open ? best.x + 0.12 : best.x + 0.5,
+        best.y + 1.0,
+        best.open ? best.z + 0.92 : best.z + 0.5
+      );
+    }
+
+    // If closing the door while standing inside its voxel, gently nudge player out so they NEVER get trapped or lifted!
+    if (!best.open) {
+      const dx = pos.x - (best.x + 0.5);
+      const dz = pos.z - (best.z + 0.5);
+      if (Math.abs(dx) < 0.72 && Math.abs(dz) < 0.72) {
+        if (axis === 'z') {
+          pos.z = best.z + 0.5 + (dz >= 0 ? 0.82 : -0.82);
+        } else {
+          pos.x = best.x + 0.5 + (dx >= 0 ? 0.82 : -0.82);
+        }
+      }
+    }
+
     return best.open ? 'opened' : 'closed';
   };
 
@@ -296,14 +358,29 @@ export function createVillageArena(): VillageArena {
     return false;
   };
 
-  // Horizontal body collision check (only checks blocks strictly intersecting feet+body above floor!)
-  const isWalkableCollision = (x: number, y: number, z: number, radius = 0.3): boolean => {
+  // Smooth horizontal body collision + HARD WORLD BORDER (cannot leave map at any height!)
+  const isWalkableCollision = (
+    x: number,
+    y: number,
+    z: number,
+    radius = 0.24,
+    entityHeight = 1.72
+  ): boolean => {
+    if (
+      x - radius < 1.02 ||
+      x + radius > size - 1.02 ||
+      z - radius < 1.02 ||
+      z + radius > size - 1.02
+    ) {
+      return true;
+    }
+
     const minX = Math.floor(x - radius);
     const maxX = Math.floor(x + radius);
     const minZ = Math.floor(z - radius);
     const maxZ = Math.floor(z + radius);
     const minY = Math.floor(y + 0.12);
-    const maxY = Math.floor(y + 1.72);
+    const maxY = Math.floor(y + Math.min(entityHeight, 1.82));
 
     for (let by = minY; by <= maxY; by++) {
       for (let bz = minZ; bz <= maxZ; bz++) {
@@ -315,26 +392,59 @@ export function createVillageArena(): VillageArena {
     return false;
   };
 
-  // Real voxel ground height — allows sinking down to y=1.0 inside water pools & standing cleanly on curbs!
-  const getFloorHeight = (x: number, currentY: number, z: number, radius = 0.28): number => {
+  // Exact voxel floor height:
+  // A solid block at `by` has top surface `by + 1`, so only blocks with `by <= floor(currentY + 0.06) - 1`
+  // AND open air immediately above (`!isBlockedCell(bx, by + 1, bz)`) count as valid floors.
+  // This makes it mathematically IMPOSSIBLE for doorway frames or walls to lift you onto the roof!
+  const getFloorHeight = (x: number, currentY: number, z: number, radius = 0.22): number => {
     const minX = Math.floor(x - radius);
     const maxX = Math.floor(x + radius);
     const minZ = Math.floor(z - radius);
     const maxZ = Math.floor(z + radius);
     let highest = 1.0;
 
-    const maxCheckY = Math.min(height - 1, Math.floor(currentY + 0.08));
+    const maxFloorBlockY = Math.min(height - 1, Math.floor(currentY + 0.06) - 1);
     for (let bz = minZ; bz <= maxZ; bz++) {
       for (let bx = minX; bx <= maxX; bx++) {
-        for (let by = maxCheckY; by >= 0; by--) {
+        for (let by = maxFloorBlockY; by >= 0; by--) {
           if (isBlockedCell(bx, by, bz)) {
-            highest = Math.max(highest, by + 1);
+            if (!isBlockedCell(bx, by + 1, bz)) {
+              highest = Math.max(highest, by + 1);
+            }
             break;
           }
         }
       }
     }
     return highest;
+  };
+
+  // Ceiling height check prevents jumping through doorway lintels & roofs!
+  const getCeilingHeight = (
+    x: number,
+    currentY: number,
+    z: number,
+    entityHeight = 1.72,
+    radius = 0.22
+  ): number => {
+    const minX = Math.floor(x - radius);
+    const maxX = Math.floor(x + radius);
+    const minZ = Math.floor(z - radius);
+    const maxZ = Math.floor(z + radius);
+    const startY = Math.max(0, Math.floor(currentY + Math.min(entityHeight, 1.82)));
+    let lowest = Infinity;
+
+    for (let bz = minZ; bz <= maxZ; bz++) {
+      for (let bx = minX; bx <= maxX; bx++) {
+        for (let by = startY; by < height; by++) {
+          if (isBlockedCell(bx, by, bz)) {
+            lowest = Math.min(lowest, by);
+            break;
+          }
+        }
+      }
+    }
+    return lowest;
   };
 
   return {
@@ -350,5 +460,6 @@ export function createVillageArena(): VillageArena {
     toggleNearestDoor,
     isWalkableCollision,
     getFloorHeight,
+    getCeilingHeight,
   };
 }

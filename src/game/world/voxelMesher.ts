@@ -299,10 +299,11 @@ export function buildVoxelMeshGroup(
           const bucket = getBucket(texKey);
           const baseVertex = bucket.positions.length / 3;
           const isEmissive = block === 'lava' || block === 'seaLantern';
+          const isLiquidTopSurface = isLiquid && grid.get(x, y + 1, z) !== block;
 
           for (let v = 0; v < 4; v++) {
             const c = face.corners[v];
-            const yOffset = isLiquid && c[1] === 1 ? -0.15 : 0;
+            const yOffset = isLiquidTopSurface && c[1] === 1 ? -0.15 : 0;
             bucket.positions.push(x + c[0], y + c[1] + yOffset, z + c[2]);
             bucket.normals.push(face.dir[0], face.dir[1], face.dir[2]);
             bucket.uvs.push(face.uvs[v][0], face.uvs[v][1]);
@@ -341,7 +342,9 @@ export function buildVoxelMeshGroup(
       map: textures[texKey],
       vertexColors: true,
       transparent: isWater,
-      opacity: isWater ? 0.8 : 1.0,
+      opacity: isWater ? 0.44 : 1.0,
+      side: isWater ? THREE.DoubleSide : THREE.FrontSide,
+      depthWrite: !isWater,
     });
     const mesh = new THREE.Mesh(geom, mat);
     group.add(mesh);

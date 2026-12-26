@@ -16,11 +16,16 @@ import {
   Sliders,
   Plus,
   Heart,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { VillageArena } from '../game/world/villageArena';
 import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createZombieRig, ZombieVariant } from '../game/models/zombieRig';
@@ -48,6 +53,7 @@ const HOTBAR_ITEMS = [
 
 export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: ZombieVariant }) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const { lang } = useTranslation();
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
@@ -78,7 +84,6 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
   const dayRef = useRef(false);
   const sensesRef = useRef(false);
   const speedMultRef = useRef(1.0);
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{
     useItem: () => void;
     lockPointer: () => void;
@@ -148,10 +153,11 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
     const height = container.clientHeight || 560;
 
     const scene = new THREE.Scene();
-    const nightColor = new THREE.Color('#080b18');
-    const dayColor = new THREE.Color('#6db8f7');
+    const isOceanMeet = defaultVariant === 'drowned';
+    const nightColor = new THREE.Color(isOceanMeet ? '#147a9e' : '#080b18');
+    const dayColor = new THREE.Color(isOceanMeet ? '#20a0c9' : '#6db8f7');
     scene.background = nightColor.clone();
-    scene.fog = new THREE.FogExp2(nightColor.getHex(), 0.036);
+    scene.fog = new THREE.FogExp2(nightColor.getHex(), isOceanMeet ? 0.012 : 0.036);
 
     const camera = new THREE.PerspectiveCamera(72, width / height, 0.08, 80);
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -218,6 +224,7 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
       villagerRig: ReturnType<typeof createVillagerRig>;
       pos: THREE.Vector3;
       vel: THREE.Vector3;
+      yaw: number;
       hp: number;
       helmetDur: number;
       hurtTimer: number;
@@ -239,6 +246,7 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
       const p =
         spawnPos ||
         new THREE.Vector3(7 + Math.random() * 18, 2.0, 21 + Math.random() * 6);
+      p.y = arena.getFloorHeight(p.x, 2.5, p.z);
       const rig = createZombieRig(1.0, variant);
       rig.root.position.copy(p);
       scene.add(rig.root);
@@ -253,6 +261,7 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
         villagerRig,
         pos: p.clone(),
         vel: new THREE.Vector3(),
+        yaw: 0,
         hp: variant === 'baby' ? 14 : variant === 'helmet' ? 24 : 20,
         helmetDur: variant === 'helmet' ? 100 : 0,
         hurtTimer: 0,
@@ -282,10 +291,7 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
     const pos = arena.playerStart.clone();
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = 0;
-    let targetPitch = -0.05;
-    let smoothYaw = targetYaw;
-    let smoothPitch = targetPitch;
+    let wasInWater = false;
     let smoothRoll = 0;
     let landDip = 0;
     let smoothFov = 72;
@@ -400,7 +406,7 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
       } else if (slot === 4) {
         // Splash Potion of Instant Health -> DAMAGES Undead Zombies!
         soundEngine.playCureChime();
-        const throwOrigin = pos.clone().add(new THREE.Vector3(-Math.sin(smoothYaw) * 2.5, 1.2, -Math.cos(smoothYaw) * 2.5));
+        const throwOrigin = pos.clone().add(new THREE.Vector3(-Math.sin(look.smoothYaw) * 2.5, 1.2, -Math.cos(look.smoothYaw) * 2.5));
         particles.burst(throwOrigin, 0xff4284, 24, 5.2, 5);
         let hits = 0;
         for (const z of zombies) {
@@ -429,12 +435,13 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
         particles.burst(pos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xffaa33, 10, 3.0, -1.5);
         setActionLog('🔥 Torch raised! Warm dungeon light illuminates the arena around you.');
       } else if (slot === 6) {
-        const door = arena.doors[0];
-        door.broken = !door.broken;
-        door.hp = 4;
-        door.mesh.visible = !door.broken;
-        soundEngine.playDoorBash(false);
-        setActionLog(door.broken ? 'Opened the Cottage Wooden Door!' : 'Closed & fortified the Wooden Door!');
+        const res = arena.toggleNearestDoor(pos, 5.5);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setActionLog(res === 'opened' ? '🚪 Opened the Wooden Door!' : '🚪 Closed & fortified the Wooden Door!');
+        } else {
+          setActionLog('Walk closer to a Wooden Door and Left-Click (Slot 6) or Right-Click anytime!');
+        }
       } else if (slot === 7) {
         soundEngine.playZombieGroan(1.25);
         curPlayerHp = Math.min(20, curPlayerHp + 4);
@@ -445,16 +452,38 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
       }
     };
 
-    apiRef.current = {
-      useItem: useActiveItem,
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // Drag fallback
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: 0,
+      initialPitch: -0.05,
+      isPlaying: () => statusRef.current === 'playing',
+      onRightClick: () => {
+        const res = arena.toggleNearestDoor(pos, 4.4);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setActionLog(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
+        } else if (res === 'iron_locked') {
+          soundEngine.playShieldBlock();
+          setActionLog('🔒 Iron Doors need Redstone — Right-Click the Wooden front door instead!');
         }
       },
+      onLeftClick: useActiveItem,
+      onKeyDown: (e) => {
+        if (e.code.startsWith('Digit')) {
+          const n = Number(e.code.replace('Digit', ''));
+          if (n >= 1 && n <= 7) setSelectedSlot(n);
+        }
+        if (e.code === 'KeyE') useActiveItem();
+        if (e.code === 'KeyV') toggleSenses();
+      },
+      onWheel: (e) => {
+        setSelectedSlot((prev) => (e.deltaY > 0 ? (prev % 7) + 1 : ((prev + 5) % 7) + 1));
+      },
+    });
+
+    apiRef.current = {
+      useItem: useActiveItem,
+      lockPointer: () => look.lockPointer(),
       spawnVariant: (v: ZombieVariant) => {
         soundEngine.playZombieGroan(v === 'baby' ? 1.55 : 0.9);
         spawnZombieActor(v);
@@ -469,58 +498,6 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
       toggleSun: toggleSunAction,
     };
 
-    let isDragging = false;
-    let wasInWater = false;
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (e.button === 2) {
-        const res = arena.toggleNearestDoor(pos, 4.4);
-        if (res === 'opened' || res === 'closed') {
-          soundEngine.playDoorToggle(res === 'opened');
-          setActionLog(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
-        } else if (res === 'iron_locked') {
-          soundEngine.playShieldBlock();
-          setActionLog('🔒 Iron Doors need Redstone — Right-Click the Wooden front door instead!');
-        }
-        return;
-      }
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) useActiveItem();
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
-    };
-    const onMouseUp = () => {
-      isDragging = false;
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0026;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0023, -1.18, 1.18);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code.startsWith('Digit')) {
-        const n = Number(e.code.replace('Digit', ''));
-        if (n >= 1 && n <= 7) setSelectedSlot(n);
-      }
-      if (e.code === 'KeyE') useActiveItem();
-      if (e.code === 'KeyV') toggleSenses();
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
-    const onWheel = (e: WheelEvent) => {
-      if (statusRef.current !== 'playing') return;
-      setSelectedSlot((prev) => {
-        const next = e.deltaY > 0 ? (prev % 7) + 1 : ((prev + 5) % 7) + 1;
-        return next;
-      });
-    };
     const onResize = () => {
       if (!container) return;
       const w = container.clientWidth || 900;
@@ -529,14 +506,6 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
-
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -549,15 +518,15 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
 
       // Smooth Day/Night Sky & Dungeons Lighting
       const targetDay = dayRef.current ? 1 : 0;
-      dayBlend += (targetDay - dayBlend) * Math.min(1, dt * 3.5);
+      dayBlend = damp(dayBlend, targetDay, 3.5, dt);
       const sky = nightColor.clone().lerp(dayColor, dayBlend);
       scene.background = sky;
       if (scene.fog instanceof THREE.FogExp2) {
         scene.fog.color.copy(sky);
-        scene.fog.density = THREE.MathUtils.lerp(0.036, 0.018, dayBlend);
+        scene.fog.density = isOceanMeet ? 0.012 : THREE.MathUtils.lerp(0.036, 0.018, dayBlend);
       }
-      hemi.intensity = THREE.MathUtils.lerp(0.68, 1.25, dayBlend);
-      dirLight.intensity = THREE.MathUtils.lerp(0.82, 1.38, dayBlend);
+      hemi.intensity = isOceanMeet ? 1.28 : THREE.MathUtils.lerp(0.68, 1.25, dayBlend);
+      dirLight.intensity = isOceanMeet ? 1.18 : THREE.MathUtils.lerp(0.82, 1.38, dayBlend);
       moon.position.y = THREE.MathUtils.lerp(22, -10, dayBlend);
       sun.position.y = THREE.MathUtils.lerp(-10, 23, dayBlend);
 
@@ -573,26 +542,25 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
       playerTorchLight.intensity = slotRef.current === 5 ? 4.4 : THREE.MathUtils.lerp(1.4, 0.2, dayBlend);
 
       if (statusRef.current === 'playing') {
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
+        look.update(dt);
 
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
         let strafeInput = 0;
 
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) {
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) {
           wish.add(right);
           strafeInput += 1;
         }
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) {
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) {
           wish.sub(right);
           strafeInput -= 1;
         }
 
-        const isSprinting = (keysRef.current['ShiftLeft'] || keysRef.current['ShiftRight']) && wish.lengthSq() > 0 && curStamina > 5;
+        const isSprinting = Boolean(look.keys['ShiftLeft'] || look.keys['ShiftRight']) && wish.lengthSq() > 0 && curStamina > 5;
         if (isSprinting) curStamina = Math.max(0, curStamina - dt * 32);
         else curStamina = Math.min(100, curStamina + dt * 24);
 
@@ -600,11 +568,11 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
         const accel = onGround ? 15 : 6;
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(maxSpeed);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * accel);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * accel);
+          vel.x = damp(vel.x, wish.x, accel, dt);
+          vel.z = damp(vel.z, wish.z, accel, dt);
         } else {
-          vel.x *= Math.exp(-12 * dt);
-          vel.z *= Math.exp(-12 * dt);
+          vel.x = damp(vel.x, 0, 12, dt);
+          vel.z = damp(vel.z, 0, 12, dt);
         }
 
         const nx = pos.x + vel.x * dt;
@@ -631,10 +599,16 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
-          8.0
+          {
+            jumpVel: 8.0,
+            aquatic: isOceanMeet,
+            diveHeld: Boolean(look.keys['KeyC'] || look.keys['ControlLeft']),
+            movingForward: Boolean(look.keys['KeyW'] || look.keys['ArrowUp']),
+            swimPitchY: Math.sin(look.smoothPitch),
+          }
         );
         if (!onGround && phys.onGround && prevVy < -3.5) {
           landDip = Math.min(0.22, -prevVy * 0.02);
@@ -643,14 +617,14 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
         wasInWater = phys.inWater;
         landDip *= Math.exp(-12 * dt);
 
-        smoothRoll += (-strafeInput * 0.032 - smoothRoll) * Math.min(1, dt * 10);
-        smoothFov += ((isSprinting ? 82 : 72) - smoothFov) * Math.min(1, dt * 9);
+        smoothRoll = damp(smoothRoll, -strafeInput * 0.032, 10, dt);
+        smoothFov = damp(smoothFov, isSprinting ? 82 : 72, 9, dt);
         if (Math.abs(camera.fov - smoothFov) > 0.05) {
           camera.fov = smoothFov;
           camera.updateProjectionMatrix();
         }
 
-        // Update all Zombie AI Actors (Regular, Baby, Helmet!)
+        // Update all Zombie AI Actors (smooth updatePose + dampAngle + smooth floor-Y!)
         zombies.forEach((z) => {
           z.rig.setSensesVisible(sensesRef.current);
 
@@ -662,6 +636,7 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
               if (z.rig.helmetMesh) z.rig.helmetMesh.visible = z.helmetDur > 0;
               z.state = 'chase';
               z.pos.set(7 + Math.random() * 18, 2.0, 24.5);
+              z.pos.y = arena.getFloorHeight(z.pos.x, 2.5, z.pos.z);
               z.rig.root.position.copy(z.pos);
               z.rig.root.visible = true;
               setActiveZombiesCount(zombies.filter((a) => a.state === 'chase').length);
@@ -670,8 +645,10 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
           }
 
           if (z.cured) {
-            z.villagerRig.root.position.y = 2.0 + Math.abs(Math.sin(elapsed * 4.5 + z.seed)) * 0.14;
-            z.villagerRig.root.lookAt(pos.x, 2.0, pos.z);
+            z.yaw = dampAngle(z.yaw, Math.atan2(pos.x - z.pos.x, pos.z - z.pos.z), 6.5, dt);
+            z.villagerRig.root.position.set(z.pos.x, z.pos.y + Math.abs(Math.sin(elapsed * 4.5 + z.seed)) * 0.12, z.pos.z);
+            z.villagerRig.root.rotation.y = z.yaw;
+            z.villagerRig.updatePose({ elapsed, walking: 0.25, panic: false });
             return;
           }
 
@@ -696,7 +673,6 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
           let isBurning = false;
           if (dayRef.current && !shaded) {
             if (z.helmetDur > 0) {
-              // Helmet absorbs sunlight until it breaks!
               z.helmetDur = Math.max(0, z.helmetDur - dt * 10);
               if (z.helmetDur <= 0 && z.rig.helmetMesh) {
                 z.rig.helmetMesh.visible = false;
@@ -727,12 +703,13 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
             }
           }
 
-          // AI Target: flee into Water Well if burning, else relentlessly chase Player!
           const target = isBurning ? new THREE.Vector3(22.5, 2.0, 18.5) : pos;
           const dir = target.clone().sub(z.pos).setY(0);
           const dist = dir.length();
 
+          let walking = 0;
           if (dist > 1.2) {
+            walking = 1;
             dir.normalize();
             const baseSpeed = z.variant === 'baby' ? 4.1 : z.variant === 'helmet' ? 2.35 : 2.65;
             const zSpeed = (isBurning ? baseSpeed * 1.15 : baseSpeed) * speedMultRef.current;
@@ -740,26 +717,21 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
             const mz = z.pos.z + dir.z * zSpeed * dt;
             if (!arena.isWalkableCollision(mx, z.pos.y, z.pos.z)) z.pos.x = mx;
             if (!arena.isWalkableCollision(z.pos.x, z.pos.y, mz)) z.pos.z = mz;
-
-            const strideFreq = z.variant === 'baby' ? 12.5 : 7.2;
-            const stride = Math.sin(elapsed * strideFreq + z.seed);
-            z.rig.leftLeg.rotation.x = stride * 0.62;
-            z.rig.rightLeg.rotation.x = -stride * 0.62;
-            z.rig.leftShin.rotation.x = Math.max(0, -stride) * 0.55;
-            z.rig.rightShin.rotation.x = Math.max(0, stride) * 0.55;
-            z.rig.leftArm.rotation.x = -Math.PI * 0.44 + Math.sin(elapsed * 5 + z.seed) * 0.1;
-            z.rig.rightArm.rotation.x = -Math.PI * 0.44 - Math.sin(elapsed * 5 + z.seed) * 0.1;
-            z.rig.leftForearm.rotation.x = -0.34;
-            z.rig.rightForearm.rotation.x = -0.34;
           }
+          const targetY = isOceanMeet
+            ? THREE.MathUtils.clamp(pos.y, 1.2, 5.2)
+            : arena.getFloorHeight(z.pos.x, z.pos.y + 0.3, z.pos.z);
+          z.pos.y = damp(z.pos.y, targetY, isOceanMeet ? 3.5 : 14, dt);
+          z.yaw = dampAngle(z.yaw, Math.atan2(target.x - z.pos.x, target.z - z.pos.z), 7.5, dt);
 
+          z.rig.updatePose({ elapsed: elapsed + z.seed * 0.25, walking, attacking: dist < 2.1 ? 1 : 0 });
           z.rig.updateExpression({
             elapsed,
             angry: isBurning ? 0.95 : dist < 6 ? 0.72 : 0.3,
             jawOpen: isBurning ? 0.8 : dist < 2.4 ? 0.55 : 0.1,
           });
           z.rig.root.position.copy(z.pos);
-          z.rig.root.lookAt(target.x, z.pos.y, target.z);
+          z.rig.root.rotation.y = z.yaw;
 
           // Attack player
           if (z.attackCd > 0) z.attackCd -= dt;
@@ -793,8 +765,8 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
       const bobX = Math.cos(walkBob * 0.5) * 0.025;
       camera.position.set(pos.x, pos.y + 1.65 + bobY - landDip, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
       camera.rotation.z = smoothRoll;
 
       swingAnim = Math.max(0, swingAnim - dt * 5.4);
@@ -819,44 +791,42 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('wheel', onWheel);
+      look.dispose();
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
-  }, [runKey, unlockAchievement, unlockFact, toggleSenses]);
+  }, [defaultVariant, runKey, unlockAchievement, unlockFact, toggleSenses]);
 
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        {/* Top Action Feedback Bar */}
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#4a2f12] border border-[#e8a848] font-pixel-ui text-[11px] text-[#ffe4ad]">
+        {/* Fixed single-line Top Action Feedback Bar (zero camera shift on long messages!) */}
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="px-2 py-0.5 bg-[#4a2f12] border border-[#e8a848] font-pixel-ui text-[10px] text-[#ffe4ad] shrink-0">
               MEET ARENA
             </span>
-            <span className="text-sm sm:text-base text-[#e0f2dc] leading-tight">{actionLog}</span>
+            <span className="text-xs sm:text-sm text-[#e0f2dc] truncate" title={actionLog}>
+              {actionLog}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
             <button
               onClick={() => setShowSandbox((s) => !s)}
-              className={`mc-btn px-2.5 py-1 text-xs ${showSandbox ? 'mc-btn-amber' : 'mc-btn-stone'}`}
+              className={`mc-btn px-2 py-1 text-xs ${showSandbox ? 'mc-btn-amber' : 'mc-btn-stone'}`}
             >
-              <Sliders className="w-3.5 h-3.5" /> Controls
+              <Sliders className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Controls</span>
             </button>
             <button
               onClick={toggleSenses}
-              className={`mc-btn px-2.5 py-1 text-xs ${sensesOn ? 'mc-btn-green' : 'mc-btn-stone'}`}
+              className={`mc-btn px-2 py-1 text-xs ${sensesOn ? 'mc-btn-green' : 'mc-btn-stone'}`}
             >
-              <Eye className="w-3.5 h-3.5" /> Senses (V)
+              <Eye className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Senses (V)</span>
             </button>
-            <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
+            <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -917,7 +887,14 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
         )}
 
         {/* 3D Arena Viewport */}
-        <div className="relative w-full h-[64vh] min-h-[440px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[64vh] min-h-[440px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
           {hurtFlash && (
@@ -1006,6 +983,16 @@ export function MeetGamePage({ defaultVariant = 'normal' }: { defaultVariant?: Z
               );
             })}
           </div>
+
+          {/* Floating Fullscreen Button */}
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {/* Ready & Mob Swap Defeat Overlays */}
           {status !== 'playing' && (

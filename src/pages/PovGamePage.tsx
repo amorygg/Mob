@@ -18,11 +18,16 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { VillageArena } from '../game/world/villageArena';
 import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createVillagerRig } from '../game/models/villagerRig';
@@ -50,6 +55,7 @@ interface RadarState {
 
 export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drowned' | 'husk' | 'zombie-villager' }) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const { lang } = useTranslation();
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
@@ -89,12 +95,37 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
   const statusRef = useRef<GameStatus>('ready');
   const sensesRef = useRef(false);
   const presetRef = useRef<SunPreset>('dawn');
-  const keysRef = useRef<Record<string, boolean>>({});
+  const touchKeysRef = useRef<Record<string, boolean>>({});
   const actionsRef = useRef<{ bash: () => void; groan: () => void; lockPointer: () => void }>({
     bash: () => {},
     groan: () => {},
     lockPointer: () => {},
   });
+
+  useEffect(() => {
+    setStatus('ready');
+    statusRef.current = 'ready';
+    setHp(20);
+    setStamina(100);
+    setHelmetDur(0);
+    setDoorHp(4);
+    setBurning(false);
+    setInShade(true);
+    setInWater(false);
+    setDrownedTimer(0);
+    setDrownedBuffSec(0);
+    setElapsedSec(0);
+    setHordeCooldown(0);
+    setHintText(
+      variant === 'drowned'
+        ? 'DROWNED: Swim at full speed & throw your 3D Trident (E / Click) to shatter doors or tag the Villager!'
+        : variant === 'husk'
+          ? 'HUSK: 100% SUNPROOF in direct desert sunlight! Rush the door (E) and tag the fleeing Villager!'
+          : lang === 'id'
+            ? 'Ambil Helm Besi di bawah gerbang batu, tahan SHIFT untuk berlari, dobrak pintu kayu (E)!'
+            : 'Grab the Iron Helmet under the archway, hold SHIFT to lunge-sprint, and bash the wooden door (E)!'
+    );
+  }, [variant, lang]);
 
   useEffect(() => {
     statusRef.current = status;
@@ -153,11 +184,17 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
     const preset = presetRef.current;
     const isMidnight = preset === 'midnight';
     const isNoon = preset === 'noon';
+    const isDrownedOcean = variant === 'drowned';
 
     const scene = new THREE.Scene();
-    const skyColor = new THREE.Color(isMidnight ? '#070914' : isNoon ? '#66b4f5' : '#415b8c');
+    const skyColor = new THREE.Color(
+      isDrownedOcean ? '#1685aa' : isMidnight ? '#070914' : isNoon ? '#66b4f5' : '#415b8c'
+    );
     scene.background = skyColor;
-    scene.fog = new THREE.FogExp2(skyColor.getHex(), isMidnight ? 0.048 : 0.026);
+    scene.fog = new THREE.FogExp2(
+      skyColor.getHex(),
+      isDrownedOcean ? 0.011 : isMidnight ? 0.048 : 0.026
+    );
 
     const camera = new THREE.PerspectiveCamera(74, width / height, 0.08, 80);
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -165,21 +202,21 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = isMidnight ? 1.08 : 1.12;
+    renderer.toneMappingExposure = isDrownedOcean ? 1.18 : isMidnight ? 1.08 : 1.12;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
-    // Dungeons Atmosphere Lighting
+    // Dungeons Atmosphere Lighting (crystal-clear bright aquatic lighting for Drowned!)
     const hemi = new THREE.HemisphereLight(
-      isMidnight ? 0x5c75b3 : 0xdceeff,
-      isMidnight ? 0x161426 : 0x2c3b28,
-      isMidnight ? 0.58 : isNoon ? 1.15 : 0.85
+      isDrownedOcean ? 0x9ef6ff : isMidnight ? 0x5c75b3 : 0xdceeff,
+      isDrownedOcean ? 0x1b5e73 : isMidnight ? 0x161426 : 0x2c3b28,
+      isDrownedOcean ? 1.32 : isMidnight ? 0.58 : isNoon ? 1.15 : 0.85
     );
     scene.add(hemi);
 
     const sunDir = new THREE.DirectionalLight(
-      isMidnight ? 0x8fb0ff : isNoon ? 0xfff2c2 : 0xffbe7d,
-      isMidnight ? 0.65 : isNoon ? 1.35 : 1.05
+      isDrownedOcean ? 0xe0fdff : isMidnight ? 0x8fb0ff : isNoon ? 0xfff2c2 : 0xffbe7d,
+      isDrownedOcean ? 1.2 : isMidnight ? 0.65 : isNoon ? 1.35 : 1.05
     );
     sunDir.position.set(16, isNoon ? 32 : 22, isNoon ? 16 : 6);
     scene.add(sunDir);
@@ -228,8 +265,9 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
     const atmosphere = createArenaAtmosphere(scene, arena.torchMounts);
     const particles = new ParticleSystem3D(scene);
 
-    // Rotating 3D IRON HELMET PICKUP under the cobblestone shade archway (15.5, 2.75, 19.0)!
-    const helmetPos = new THREE.Vector3(15.5, 2.75, 19.0);
+    // Rotating 3D IRON HELMET PICKUP under the cobblestone shade archway (grounded cleanly on floor/seabed!)
+    const helmetFloorY = arena.getFloorHeight(15.5, 2.5, 19.0);
+    const helmetPos = new THREE.Vector3(15.5, variant === 'drowned' ? 3.1 : helmetFloorY + 0.75, 19.0);
     const helmetPickup = createIronHelmetMesh(1.15);
     helmetPickup.position.copy(helmetPos);
     const helmetRing = new THREE.Mesh(
@@ -237,7 +275,7 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
       new THREE.MeshBasicMaterial({ color: 0x9dff4d, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
     );
     helmetRing.rotation.x = -Math.PI / 2;
-    helmetRing.position.set(helmetPos.x, 2.04, helmetPos.z);
+    helmetRing.position.set(helmetPos.x, helmetFloorY + 0.04, helmetPos.z);
     scene.add(helmetPickup, helmetRing);
     let helmetTaken = false;
 
@@ -266,6 +304,7 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
     // Target Villager inside the cottage (paces & flees!)
     const villager = createVillagerRig(1.0);
     villager.root.position.copy(arena.villagerSpawn);
+    let villagerYaw = 0;
     scene.add(villager.root);
 
     const senseBeacon = new THREE.Mesh(
@@ -283,8 +322,8 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
 
     // Ally Horde Zombies (1 regular + 1 speedy Baby Zombie summoned with F!)
     const allyZombies = [
-      { rig: createZombieRig(1.0, 'normal'), active: false, speed: 2.8 },
-      { rig: createZombieRig(1.0, 'baby'), active: false, speed: 4.1 },
+      { rig: createZombieRig(1.0, variant === 'normal' ? 'normal' : variant), active: false, speed: 2.8, yaw: 0 },
+      { rig: createZombieRig(1.0, 'baby'), active: false, speed: 4.1, yaw: 0 },
     ];
     allyZombies.forEach((ally, i) => {
       ally.rig.root.position.set(11 + i * 10, 2.0, 22);
@@ -292,7 +331,7 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
       scene.add(ally.rig.root);
     });
 
-    // UPGRADED MULTI-JOINTED FIRST-PERSON ZOMBIE ARMS attached to camera (fast Lambert)
+    // UPGRADED MULTI-JOINTED FIRST-PERSON ZOMBIE ARMS attached to camera (plus 3D Trident for Drowned!)
     const armsGroup = new THREE.Group();
     const armTint = variant === 'drowned' ? 0x62e6dc : variant === 'husk' ? 0xd9bf86 : variant === 'zombie-villager' ? 0x8db87c : 0xffffff;
     const fpArmMat = new THREE.MeshLambertMaterial({ map: tex.zombieForearm, color: armTint });
@@ -313,18 +352,40 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
     };
     const leftFpArm = makeFpArm(-1);
     const rightFpArm = makeFpArm(1);
+
+    // 3D Aqua Trident in Drowned's right hand!
+    const buildTridentMesh = () => {
+      const tg = new THREE.Group();
+      const mat = new THREE.MeshLambertMaterial({ color: 0x38e8d8, emissive: 0x0d5450, emissiveIntensity: 0.4 });
+      const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.92), mat);
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.06, 0.06), mat);
+      bar.position.z = -0.46;
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.045, 0.24), mat);
+      pL.position.set(-0.11, 0, -0.58);
+      const pC = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.32), mat);
+      pC.position.set(0, 0, -0.62);
+      const pR = pL.clone();
+      pR.position.x = 0.11;
+      tg.add(shaft, bar, pL, pC, pR);
+      return tg;
+    };
+    const fpTrident = variant === 'drowned' ? buildTridentMesh() : null;
+    if (fpTrident) {
+      fpTrident.position.set(0, 0.04, -0.32);
+      rightFpArm.elbow.add(fpTrident);
+    }
+
     armsGroup.add(leftFpArm.shoulder, rightFpArm.shoulder);
     camera.add(armsGroup);
     scene.add(camera);
 
-    // Smooth Physics State (acceleration, friction, spring look, roll tilt, landing dip!)
+    const tridents: { mesh: THREE.Group; pos: THREE.Vector3; vel: THREE.Vector3; life: number }[] = [];
+
+    // Smooth Physics State (acceleration, friction, spike-proof FPS look, roll tilt, landing dip!)
     const pos = arena.zombieStart.clone();
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = Math.atan2(arena.villagerSpawn.x - pos.x, arena.villagerSpawn.z - pos.z) + Math.PI;
-    let targetPitch = -0.05;
-    let smoothYaw = targetYaw;
-    let smoothPitch = targetPitch;
+    const initYaw = Math.atan2(arena.villagerSpawn.x - pos.x, arena.villagerSpawn.z - pos.z) + Math.PI;
     let smoothRoll = 0;
     let landDip = 0;
     let smoothFov = 74;
@@ -343,12 +404,52 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
     let groanCd = 0;
     let doorShakeTimer = 0;
     let hudSyncAccum = 0;
+    let prevInWater = false;
+    let prevInShade = true;
+    let prevBurning = false;
+
+    const damageWoodDoor = (d: (typeof arena.doors)[number]) => {
+      const hitCenter = new THREE.Vector3(d.x + 0.5, 3.0, d.z + 0.5);
+      if (d.isIron) {
+        soundEngine.playHit();
+        particles.burst(hitCenter, 0xd9e8f5, 8, 3.5);
+        setHintText(
+          lang === 'id'
+            ? 'PINTU BESI! Zombi tidak bisa mendobrak pintu besi — cari pintu KAYU di depan!'
+            : 'IRON DOOR! Zombies can NEVER break iron doors — find the WOODEN front door!'
+        );
+        unlockFact('door-breaker');
+        return;
+      }
+      d.hp -= 1;
+      doorShakeTimer = 0.25;
+      setDoorHp(Math.max(0, d.hp));
+      particles.burst(hitCenter, 0x8a5e36, d.hp <= 0 ? 24 : 10, d.hp <= 0 ? 5.2 : 3.2);
+      if (d.hp <= 0) {
+        d.broken = true;
+        d.mesh.visible = false;
+        soundEngine.playDoorBash(true);
+        unlockFact('door-breaker');
+        setHintText(
+          lang === 'id'
+            ? 'PINTU HANCUR! Masuk dan tangkap Villager (E)!'
+            : 'DOOR SMASHED! Rush inside and tag the Villager (E)!'
+        );
+      } else {
+        soundEngine.playDoorBash(false);
+        setHintText(
+          lang === 'id'
+            ? `GEDOR! Sisa kekuatan pintu kayu: ${d.hp}/${d.maxHp}`
+            : `BANG! Wooden door durability: ${d.hp}/${d.maxHp}`
+        );
+      }
+    };
 
     const performBashOrTag = () => {
       if (statusRef.current !== 'playing') return;
       lungeAnim = 1.0;
 
-      // Tag Villager!
+      // Tag Villager at melee range!
       const distVillager = pos.distanceTo(villager.root.position);
       if (distVillager < 2.4) {
         particles.burst(villager.root.position.clone().add(new THREE.Vector3(0, 1.1, 0)), 0x9dff4d, 20, 4.5);
@@ -366,42 +467,24 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
         if (d.broken) continue;
         const dist = Math.hypot(pos.x - (d.x + 0.5), pos.z - (d.z + 0.5));
         if (dist < 2.65) {
-          const hitCenter = new THREE.Vector3(d.x + 0.5, 3.0, d.z + 0.5);
-          if (d.isIron) {
-            soundEngine.playHit();
-            particles.burst(hitCenter, 0xd9e8f5, 8, 3.5);
-            setHintText(
-              lang === 'id'
-                ? 'PINTU BESI! Zombi tidak bisa mendobrak pintu besi — cari pintu KAYU di depan!'
-                : 'IRON DOOR! Zombies can NEVER break iron doors — find the WOODEN front door!'
-            );
-            unlockFact('door-breaker');
-            return;
-          }
-          d.hp -= 1;
-          doorShakeTimer = 0.25;
-          setDoorHp(Math.max(0, d.hp));
-          particles.burst(hitCenter, 0x8a5e36, d.hp <= 0 ? 24 : 10, d.hp <= 0 ? 5.2 : 3.2);
-          if (d.hp <= 0) {
-            d.broken = true;
-            d.mesh.visible = false;
-            soundEngine.playDoorBash(true);
-            unlockFact('door-breaker');
-            setHintText(
-              lang === 'id'
-                ? 'PINTU HANCUR! Masuk dan tangkap Villager (E)!'
-                : 'DOOR SMASHED! Rush inside and tag the Villager (E)!'
-            );
-          } else {
-            soundEngine.playDoorBash(false);
-            setHintText(
-              lang === 'id'
-                ? `GEDOR! Sisa kekuatan pintu kayu: ${d.hp}/${d.maxHp}`
-                : `BANG! Wooden door durability: ${d.hp}/${d.maxHp}`
-            );
-          }
+          damageWoodDoor(d);
           return;
         }
+      }
+
+      // Drowned Signature Skill: Throw 3D Aqua Trident from range!
+      if (variant === 'drowned') {
+        soundEngine.playBowTwang(0.95);
+        const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+        const startPos = camera.position.clone().addScaledVector(dir, 0.8);
+        const tMesh = buildTridentMesh();
+        tMesh.position.copy(startPos);
+        tMesh.lookAt(startPos.clone().add(dir));
+        scene.add(tMesh);
+        tridents.push({ mesh: tMesh, pos: startPos, vel: dir.multiplyScalar(22), life: 3.0 });
+        unlockFact('drowned-transform');
+        setHintText('🔱 TRIDENT THROWN! Pierce wooden doors or snipe the Villager from range!');
+        return;
       }
 
       soundEngine.playZombieGroan(1.08);
@@ -427,52 +510,36 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
       );
     };
 
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: initYaw,
+      initialPitch: -0.05,
+      isPlaying: () => statusRef.current === 'playing',
+      onLeftClick: performBashOrTag,
+      onRightClick: () => {
+        const res = arena.toggleNearestDoor(pos, 4.4);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setHintText(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
+        }
+      },
+      onKeyDown: (e) => {
+        if (e.code === 'KeyE') performBashOrTag();
+        if (e.code === 'KeyF') performHordeGroan();
+        if (e.code === 'KeyV') toggleSenses();
+        if (e.code === 'Escape' && statusRef.current === 'playing') {
+          setStatus('paused');
+          statusRef.current = 'paused';
+        }
+      },
+    });
+
     actionsRef.current = {
       bash: performBashOrTag,
       groan: performHordeGroan,
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // Drag fallback
-        }
-      },
+      lockPointer: () => look.lockPointer(),
     };
 
-    let isDragging = false;
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) performBashOrTag();
-      } else {
-        isDragging = true;
-        actionsRef.current.lockPointer();
-      }
-    };
-    const onMouseUp = () => {
-      isDragging = false;
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0026;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0023, -1.18, 1.18);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'KeyE') performBashOrTag();
-      if (e.code === 'KeyF') performHordeGroan();
-      if (e.code === 'KeyV') toggleSenses();
-      if (e.code === 'Escape' && statusRef.current === 'playing') {
-        setStatus('paused');
-        statusRef.current = 'paused';
-      }
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
     const onResize = () => {
       if (!container) return;
       const w = container.clientWidth || 900;
@@ -481,13 +548,9 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
-
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
+
+    const isKeyDown = (code: string) => Boolean(look.keys[code] || touchKeysRef.current[code]);
 
     const clock = new THREE.Clock();
     let rafId = 0;
@@ -519,46 +582,43 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
         if (groanCd > 0) groanCd = Math.max(0, groanCd - dt);
         if (curDrownedBuff > 0) curDrownedBuff = Math.max(0, curDrownedBuff - dt);
 
-        // Smooth camera orientation interpolation (silky micro-damping!)
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
+        look.update(dt);
 
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
         let strafeInput = 0;
 
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) {
+        if (isKeyDown('KeyW') || isKeyDown('ArrowUp')) wish.add(forward);
+        if (isKeyDown('KeyS') || isKeyDown('ArrowDown')) wish.sub(forward);
+        if (isKeyDown('KeyD') || isKeyDown('ArrowRight')) {
           wish.add(right);
           strafeInput += 1;
         }
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) {
+        if (isKeyDown('KeyA') || isKeyDown('ArrowLeft')) {
           wish.sub(right);
           strafeInput -= 1;
         }
 
-        const wantSprint = (keysRef.current['ShiftLeft'] || keysRef.current['ShiftRight']) && wish.lengthSq() > 0 && curStamina > 6;
-        const isSprinting = wantSprint;
+        const isSprinting = (isKeyDown('ShiftLeft') || isKeyDown('ShiftRight')) && wish.lengthSq() > 0 && curStamina > 6;
         if (isSprinting) {
           curStamina = Math.max(0, curStamina - dt * 34);
         } else {
           curStamina = Math.min(100, curStamina + dt * 22);
         }
 
-        const buffMult = curDrownedBuff > 0 ? 1.28 : 1.0;
-        const maxSpeed = (isSprinting ? 6.4 : 4.25) * buffMult;
+        const drownedWaterBoost = variant === 'drowned' && prevInWater ? 1.32 : 1.0;
+        const buffMult = (curDrownedBuff > 0 ? 1.28 : 1.0) * drownedWaterBoost;
+        const maxSpeed = (isSprinting ? 6.4 : 4.35) * buffMult;
 
-        // Smooth inertia acceleration & ground friction!
-        const accel = onGround ? 14 : 5;
+        const accel = onGround ? 14 : 6;
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(maxSpeed);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * accel);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * accel);
+          vel.x = damp(vel.x, wish.x, accel, dt);
+          vel.z = damp(vel.z, wish.z, accel, dt);
         } else {
-          vel.x *= Math.exp(-11 * dt);
-          vel.z *= Math.exp(-11 * dt);
+          vel.x = damp(vel.x, 0, 11, dt);
+          vel.z = damp(vel.z, 0, 11, dt);
         }
 
         const nextX = pos.x + vel.x * dt;
@@ -579,17 +639,23 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
           }
         }
 
-        // Jump, Gravity & REAL Sinking Water Physics (hold SPACE to swim upward!)
+        // Jump, Gravity & REAL 3D Aquatic Swimming for Drowned (SPACE up, C/Ctrl dive, pitch-glide!)
         const prevVy = vel.y;
         const phys = stepPlayerVerticalPhysics(
           arena,
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          isKeyDown('Space'),
           onGround,
-          inWater,
-          7.8
+          prevInWater,
+          {
+            jumpVel: 7.8,
+            aquatic: variant === 'drowned',
+            diveHeld: isKeyDown('KeyC') || isKeyDown('ControlLeft'),
+            movingForward: isKeyDown('KeyW') || isKeyDown('ArrowUp'),
+            swimPitchY: Math.sin(look.smoothPitch),
+          }
         );
         if (!onGround && phys.onGround && prevVy < -3.5) {
           landDip = Math.min(0.22, -prevVy * 0.022);
@@ -598,13 +664,54 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
         landDip *= Math.exp(-12 * dt);
 
         // Strafe roll tilt & dynamic Sprint FOV kick!
-        const targetRoll = -strafeInput * 0.032;
-        smoothRoll += (targetRoll - smoothRoll) * Math.min(1, dt * 10);
+        smoothRoll = damp(smoothRoll, -strafeInput * 0.032, 10, dt);
         const targetFov = isSprinting ? 83 : curDrownedBuff > 0 ? 79 : 74;
-        smoothFov += (targetFov - smoothFov) * Math.min(1, dt * 8);
+        smoothFov = damp(smoothFov, targetFov, 8, dt);
         if (Math.abs(camera.fov - smoothFov) > 0.05) {
           camera.fov = smoothFov;
           camera.updateProjectionMatrix();
+        }
+
+        // Update thrown Drowned Tridents!
+        for (let i = tridents.length - 1; i >= 0; i--) {
+          const tr = tridents[i];
+          tr.life -= dt;
+          tr.vel.y -= 9.5 * dt;
+          tr.pos.addScaledVector(tr.vel, dt);
+          tr.mesh.position.copy(tr.pos);
+          tr.mesh.lookAt(tr.pos.clone().add(tr.vel));
+
+          // Hit Villager from afar?
+          if (tr.pos.distanceTo(villager.root.position.clone().add(new THREE.Vector3(0, 1.0, 0))) < 1.1) {
+            particles.burst(tr.pos, 0x38e8d8, 22, 5.0);
+            soundEngine.playWin();
+            setStatus('won');
+            statusRef.current = 'won';
+            recordPovTime(timeElapsed);
+            unlockAchievement('midnight-raider', 'Shade Stalker', 'Completed the Zombie POV village raid!');
+            if (document.pointerLockElement) document.exitPointerLock();
+            tr.life = 0;
+          } else {
+            // Hit a closed Wooden Door?
+            for (const d of arena.doors) {
+              if (d.broken) continue;
+              if (Math.hypot(tr.pos.x - (d.x + 0.5), tr.pos.z - (d.z + 0.5)) < 0.9 && tr.pos.y >= 1.8 && tr.pos.y <= 4.3) {
+                damageWoodDoor(d);
+                tr.life = 0;
+                break;
+              }
+            }
+            if (tr.life > 0 && (arena.grid.isSolid(Math.floor(tr.pos.x), Math.floor(tr.pos.y), Math.floor(tr.pos.z)) || tr.pos.y < 1.0)) {
+              particles.burst(tr.pos, 0x38e8d8, 8, 3.0);
+              soundEngine.playHit();
+              tr.life = 0;
+            }
+          }
+
+          if (tr.life <= 0) {
+            scene.remove(tr.mesh);
+            tridents.splice(i, 1);
+          }
         }
 
         // Check Iron Helmet Pickup!
@@ -624,9 +731,12 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
           );
         }
 
-        // Check Water Well & Drowned Surge Easter Egg!
-        const standingWater = arena.grid.get(Math.floor(pos.x), 1, Math.floor(pos.z)) === 'water';
-        setInWater(standingWater);
+        // Check Water & Drowned Surge Easter Egg! (Zero 60fps setState spam!)
+        const standingWater = phys.inWater;
+        if (standingWater !== prevInWater) {
+          prevInWater = standingWater;
+          setInWater(standingWater);
+        }
         if (standingWater) {
           curDrownedCharge += dt;
           if (Math.random() < dt * 8) {
@@ -637,7 +747,7 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
             curDrownedCharge = 0;
             soundEngine.playCureChime();
             particles.burst(pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0x38f2e6, 22, 4.5, 3);
-            unlockAchievement('drowned-surge', 'Almost Drowned', 'Stayed in the village well for 5s and triggered Drowned Surge!');
+            unlockAchievement('drowned-surge', 'Almost Drowned', 'Stayed in the water for 5s and triggered Drowned Surge!');
             setHintText(
               lang === 'id'
                 ? 'DROWNED SURGE AKTIF! +30% kecepatan selama 12 detik!'
@@ -648,20 +758,21 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
           curDrownedCharge = Math.max(0, curDrownedCharge - dt * 1.5);
         }
 
-        // Glow first-person zombie arms aqua during Drowned Surge!
         fpArmMat.emissive.setHex(curDrownedBuff > 0 ? 0x168a8a : 0x000000);
         fpArmMat.emissiveIntensity = curDrownedBuff > 0 ? 0.65 : 0;
 
-        // Sunlight / Shade / Helmet Burn Mechanics! (Husk is 100% SUNPROOF!)
-        const shaded = variant === 'husk' || isMidnight || arena.isShadedAt(pos.x, pos.y, pos.z);
-        setInShade(shaded);
+        // Sunlight / Shade / Helmet Burn Mechanics! (Husk is 100% SUNPROOF; Water cools everyone!)
+        const shaded = variant === 'husk' || standingWater || isMidnight || arena.isShadedAt(pos.x, pos.y, pos.z);
+        if (shaded !== prevInShade) {
+          prevInShade = shaded;
+          setInShade(shaded);
+        }
         if (variant === 'husk' && !isMidnight) unlockFact('husk-sunproof');
         if (variant === 'drowned') unlockFact('drowned-transform');
 
+        let nowBurning = false;
         if (!shaded) {
           if (curHelmet > 0) {
-            // Helmet absorbs sunlight while losing durability!
-            setBurning(false);
             curHelmet = Math.max(0, curHelmet - dt * (isNoon ? 17 : 11));
             if (Math.random() < dt * 5) {
               particles.burst(pos.clone().add(new THREE.Vector3(0, 1.85, 0)), 0xffe488, 2, 2.5, 7);
@@ -671,7 +782,7 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
               setHintText('HELMET SHATTERED! Get back into shade immediately!');
             }
           } else {
-            setBurning(true);
+            nowBurning = true;
             burnTick += dt;
             if (Math.random() < dt * 10) {
               particles.burst(pos.clone().add(new THREE.Vector3(0, 0.9, 0)), 0xff7b1c, 2, 2.6, -2.5);
@@ -694,13 +805,16 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
             }
           }
         } else {
-          setBurning(false);
           burnTick = Math.max(0, burnTick - dt * 0.6);
         }
+        if (nowBurning !== prevBurning) {
+          prevBurning = nowBurning;
+          setBurning(nowBurning);
+        }
 
-        // Villager AI: flees away from Zombie inside the cottage bounds (x: 13.2..18.2, z: 5.2..9.3)!
+        // Smooth Villager AI: flees away from Zombie inside cottage bounds!
         const distToVillager = pos.distanceTo(villager.root.position);
-        if (distToVillager < 1.4) {
+        if (distToVillager < 1.45) {
           soundEngine.playWin();
           setStatus('won');
           statusRef.current = 'won';
@@ -709,42 +823,46 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
           if (document.pointerLockElement) document.exitPointerLock();
         }
 
-        villager.panicIcon.visible = distToVillager < 10;
-        if (distToVillager < 10) {
+        const panicking = distToVillager < 10;
+        villager.panicIcon.visible = panicking;
+        if (panicking) {
           const fleeDir = villager.root.position.clone().sub(pos).setY(0);
           if (fleeDir.lengthSq() > 0.01) {
             fleeDir.normalize();
             const vSpeed = isNoon ? 2.4 : 1.7;
-            const nx = THREE.MathUtils.clamp(villager.root.position.x + fleeDir.x * vSpeed * dt, 13.3, 18.2);
-            const nz = THREE.MathUtils.clamp(villager.root.position.z + fleeDir.z * vSpeed * dt, 5.2, 9.2);
-            villager.root.position.x = nx;
-            villager.root.position.z = nz;
+            villager.root.position.x = THREE.MathUtils.clamp(villager.root.position.x + fleeDir.x * vSpeed * dt, 13.3, 18.2);
+            villager.root.position.z = THREE.MathUtils.clamp(villager.root.position.z + fleeDir.z * vSpeed * dt, 5.2, 9.2);
           }
-          villager.root.lookAt(pos.x, villager.root.position.y, pos.z);
-          villager.root.position.y = 2.0 + Math.abs(Math.sin(elapsed * 10)) * 0.22;
-          villager.leftLeg.rotation.x = Math.sin(elapsed * 10) * 0.55;
-          villager.rightLeg.rotation.x = -Math.sin(elapsed * 10) * 0.55;
+          villagerYaw = dampAngle(villagerYaw, Math.atan2(pos.x - villager.root.position.x, pos.z - villager.root.position.z), 7.5, dt);
+          villager.root.rotation.y = villagerYaw;
+          villager.root.position.y = 2.0 + Math.abs(Math.sin(elapsed * 8.5)) * 0.14;
         }
+        villager.updatePose({ elapsed, walking: panicking ? 1 : 0.15, panic: panicking });
 
-        // Ally Horde Zombies (multi-jointed fluid motion!)
-        allyZombies.forEach((ally, idx) => {
+        // Smooth Ally Horde Zombies (updatePose + dampAngle!)
+        allyZombies.forEach((ally) => {
           if (!ally.active) return;
-          const target = arena.doors[0].broken ? villager.root.position : new THREE.Vector3(15.5, 2.0, 11.2);
+          const target = arena.doors[0]?.broken ? villager.root.position : new THREE.Vector3(15.5, 2.0, 11.2);
           const dir = target.clone().sub(ally.rig.root.position).setY(0);
+          let walking = 0;
           if (dir.length() > 1.4) {
+            walking = 1;
             dir.normalize();
             const nx = ally.rig.root.position.x + dir.x * ally.speed * dt;
             const nz = ally.rig.root.position.z + dir.z * ally.speed * dt;
-            if (!arena.isWalkableCollision(nx, 2.0, ally.rig.root.position.z)) ally.rig.root.position.x = nx;
-            if (!arena.isWalkableCollision(ally.rig.root.position.x, 2.0, nz)) ally.rig.root.position.z = nz;
-            ally.rig.root.lookAt(target.x, 2.0, target.z);
-            const stride = Math.sin(elapsed * (idx === 1 ? 12 : 7) + idx);
-            ally.rig.leftLeg.rotation.x = stride * 0.62;
-            ally.rig.rightLeg.rotation.x = -stride * 0.62;
-            ally.rig.leftShin.rotation.x = Math.max(0, -stride) * 0.52;
-            ally.rig.rightShin.rotation.x = Math.max(0, stride) * 0.52;
+            if (!arena.isWalkableCollision(nx, ally.rig.root.position.y, ally.rig.root.position.z)) ally.rig.root.position.x = nx;
+            if (!arena.isWalkableCollision(ally.rig.root.position.x, ally.rig.root.position.y, nz)) ally.rig.root.position.z = nz;
+            ally.rig.root.position.y = damp(
+              ally.rig.root.position.y,
+              arena.getFloorHeight(ally.rig.root.position.x, ally.rig.root.position.y + 0.3, ally.rig.root.position.z),
+              14,
+              dt
+            );
+            ally.yaw = dampAngle(ally.yaw, Math.atan2(dir.x, dir.z), 7.0, dt);
+            ally.rig.root.rotation.y = ally.yaw;
           }
-          const allyShaded = isMidnight || arena.isShadedAt(ally.rig.root.position.x, 2.0, ally.rig.root.position.z);
+          ally.rig.updatePose({ elapsed, walking, attacking: dir.length() < 2.4 ? 1 : 0 });
+          const allyShaded = variant === 'husk' || isMidnight || arena.isShadedAt(ally.rig.root.position.x, 2.0, ally.rig.root.position.z);
           ally.rig.setBurning(!allyShaded);
           ally.rig.updateFire(elapsed);
           ally.rig.updateExpression({ elapsed, angry: 0.75, jawOpen: 0.35 });
@@ -763,7 +881,7 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
           setRadar({
             px: pos.x,
             pz: pos.z,
-            yaw: smoothYaw,
+            yaw: look.smoothYaw,
             vx: villager.root.position.x,
             vz: villager.root.position.z,
             helmetTaken,
@@ -772,12 +890,12 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
       }
 
       // Door shake visual
-      if (doorShakeTimer > 0) {
+      if (doorShakeTimer > 0 && arena.doors[0]) {
         doorShakeTimer = Math.max(0, doorShakeTimer - dt);
         const woodDoor = arena.doors[0];
-        if (!woodDoor.broken) woodDoor.mesh.position.x = 15.5 + Math.sin(elapsed * 60) * 0.08;
-      } else if (!arena.doors[0].broken) {
-        arena.doors[0].mesh.position.x = 15.5;
+        if (!woodDoor.broken) woodDoor.mesh.position.x = woodDoor.x + 0.5 + Math.sin(elapsed * 60) * 0.08;
+      } else if (arena.doors[0] && !arena.doors[0].broken) {
+        arena.doors[0].mesh.position.x = arena.doors[0].x + 0.5;
       }
 
       // Apply smooth Zombie eye height + bob + landing dip + strafe roll
@@ -785,8 +903,8 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
       const bobX = Math.cos(walkBob * 0.5) * 0.028;
       camera.position.set(pos.x, pos.y + 1.62 + bobY - landDip, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
       camera.rotation.z = smoothRoll;
 
       // Multi-jointed first-person Zombie arms fluid animation!
@@ -807,42 +925,42 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
+      look.dispose();
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
-  }, [runKey, lang, recordPovTime, unlockAchievement, unlockFact, toggleSenses]);
+  }, [variant, runKey, lang, recordPovTime, unlockAchievement, unlockFact, toggleSenses]);
 
   const setTouchKey = (code: string, pressed: boolean) => {
-    keysRef.current[code] = pressed;
+    touchKeysRef.current[code] = pressed;
   };
 
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        {/* Top mission bar */}
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#1b3620] border border-[#9dff4d] font-pixel-ui text-[11px] text-[#b4ff69] uppercase">
+        {/* Fixed single-line top mission bar so notifications NEVER shift the 3D viewport! */}
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="px-2 py-0.5 bg-[#1b3620] border border-[#9dff4d] font-pixel-ui text-[10px] text-[#b4ff69] uppercase shrink-0">
               {variant === 'normal' ? 'ZOMBIE' : variant} POV · {sunPreset}
             </span>
-            <span className="text-sm sm:text-base text-[#e0f2dc] leading-tight">{hintText}</span>
+            <span className="text-xs sm:text-sm text-[#e0f2dc] truncate" title={hintText}>
+              {hintText}
+            </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
             <button
               onClick={toggleSenses}
-              className={`mc-btn px-2.5 py-1 text-xs ${sensesOn ? 'mc-btn-green' : 'mc-btn-stone'}`}
+              className={`mc-btn px-2 py-1 text-xs ${sensesOn ? 'mc-btn-green' : 'mc-btn-stone'}`}
             >
-              <Eye className="w-3.5 h-3.5" /> Senses (V)
+              <Eye className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Senses (V)</span>
             </button>
             <button
               onClick={() => setStatus(status === 'paused' ? 'playing' : 'paused')}
-              className="mc-btn mc-btn-stone px-2.5 py-1 text-xs"
+              className="mc-btn mc-btn-stone px-2 py-1 text-xs"
             >
               <Pause className="w-3.5 h-3.5" />
             </button>
@@ -850,10 +968,17 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
         </div>
 
         {/* 3D Game Viewport */}
-        <div className="relative w-full h-[68vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[68vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
-          {/* Dynamic POV Vignette (Hurt / Burning / Drowned Aqua / Undead Green) */}
+          {/* Dynamic POV Vignette (Crystal clear for Drowned in ocean, subtle tint otherwise!) */}
           <div
             className="pointer-events-none absolute inset-0 transition-opacity duration-200"
             style={{
@@ -861,9 +986,11 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
                 ? 'inset 0 0 95px rgba(255, 40, 40, 0.82)'
                 : burning
                   ? 'inset 0 0 90px rgba(255, 115, 20, 0.72)'
-                  : drownedBuffSec > 0
-                    ? 'inset 0 0 80px rgba(45, 240, 225, 0.45)'
-                    : 'inset 0 0 70px rgba(20, 65, 28, 0.42)',
+                  : variant === 'drowned'
+                    ? 'inset 0 0 35px rgba(56, 232, 216, 0.22)'
+                    : drownedBuffSec > 0
+                      ? 'inset 0 0 80px rgba(45, 240, 225, 0.45)'
+                      : 'inset 0 0 70px rgba(20, 65, 28, 0.42)',
             }}
           />
 
@@ -911,9 +1038,13 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
 
               {/* Status indicators */}
               <div className="flex flex-wrap items-center gap-2 font-pixel-ui text-[10px]">
-                {inWater ? (
+                {variant === 'husk' ? (
+                  <span className="inline-flex items-center gap-1 text-[#fde047]">
+                    <Shield className="w-3.5 h-3.5" /> SUNPROOF HUSK
+                  </span>
+                ) : inWater ? (
                   <span className="inline-flex items-center gap-1 text-[#5eead4]">
-                    <Droplets className="w-3.5 h-3.5" /> IN WATER ({drownedTimer}/5s)
+                    <Droplets className="w-3.5 h-3.5" /> {variant === 'drowned' ? 'AQUATIC SWIM +32%' : `IN WATER (${drownedTimer}/5s)`}
                   </span>
                 ) : inShade ? (
                   <span className="inline-flex items-center gap-1 text-[#9dff4d]">
@@ -971,7 +1102,7 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
           {/* Bottom Ability Bar */}
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 z-10">
             <button onClick={() => actionsRef.current.bash()} className="mc-btn mc-btn-green px-3 py-1.5 text-xs">
-              [E] Bash / Tag
+              {variant === 'drowned' ? '[E] Throw Trident / Tag' : '[E] Bash / Tag'}
             </button>
             <button
               onClick={() => actionsRef.current.groan()}
@@ -1018,6 +1149,16 @@ export function PovGamePage({ variant = 'normal' }: { variant?: 'normal' | 'drow
               </button>
             </div>
           )}
+
+          {/* Floating Fullscreen Button inside Viewport */}
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {/* OVERLAYS */}
           {status !== 'playing' && (

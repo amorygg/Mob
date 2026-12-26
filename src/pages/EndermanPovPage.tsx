@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import * as THREE from 'three';
-import { Zap, Play, RotateCcw, BookOpen, Swords, Box } from 'lucide-react';
+import { Zap, Play, RotateCcw, BookOpen, Swords, Box, Maximize2, Minimize2 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { createBiomeArena } from '../game/world/biomeArenas';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
+import { damp } from '../game/models/smoothMotion';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
@@ -15,6 +18,7 @@ type GameStatus = 'ready' | 'playing' | 'won';
 
 export function EndermanPovPage() {
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
 
@@ -28,7 +32,6 @@ export function EndermanPovPage() {
   const [runKey, setRunKey] = useState(0);
 
   const statusRef = useRef<GameStatus>('ready');
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{ lockPointer: () => void; teleport: () => void; steal: () => void }>({
     lockPointer: () => {},
     teleport: () => {},
@@ -118,22 +121,19 @@ export function EndermanPovPage() {
     const pos = new THREE.Vector3(15.5, 2.0, 26.5);
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = 0;
-    let targetPitch = -0.05;
-    let smoothYaw = 0;
-    let smoothPitch = -0.05;
     let stolenCount = 0;
     let elapsedTotal = 0;
+    let lastSec = -1;
+    let wasInWater = false;
 
     const performTeleport = () => {
       if (statusRef.current !== 'playing') return;
-      const dirVec = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-      // Step forward up to 11 blocks until safe spot
+      const dirVec = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
       let bestX = pos.x;
       let bestZ = pos.z;
-      for (let dist = 11; dist >= 2; dist -= 1) {
-        const tx = THREE.MathUtils.clamp(pos.x + dirVec.x * dist, 2, 29);
-        const tz = THREE.MathUtils.clamp(pos.z + dirVec.z * dist, 2, 29);
+      for (let dist = 12; dist >= 2; dist -= 1) {
+        const tx = THREE.MathUtils.clamp(pos.x + dirVec.x * dist, 2, arena.size - 2);
+        const tz = THREE.MathUtils.clamp(pos.z + dirVec.z * dist, 2, arena.size - 2);
         if (!arena.isWalkableCollision(tx, 2.0, tz)) {
           bestX = tx;
           bestZ = tz;
@@ -142,6 +142,7 @@ export function EndermanPovPage() {
       }
       particles.burst(pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xc084fc, 16, 4.5, 1);
       pos.set(bestX, 2.0, bestZ);
+      vel.set(0, 0, 0);
       particles.burst(pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xe879f9, 16, 4.5, 1);
       soundEngine.playEnderTeleport();
       setWarpFlash(true);
@@ -174,47 +175,31 @@ export function EndermanPovPage() {
       setBanner('Move within 3 blocks of a glowing purple grass block to steal it (F)!');
     };
 
-    apiRef.current = {
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // fallback
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: 0,
+      initialPitch: -0.05,
+      isPlaying: () => statusRef.current === 'playing',
+      onLeftClick: performTeleport,
+      onRightClick: () => {
+        const res = arena.toggleNearestDoor(pos, 4.4);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setBanner(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
         }
       },
+      onKeyDown: (e) => {
+        if (e.code === 'KeyE') performTeleport();
+        if (e.code === 'KeyF') performSteal();
+      },
+    });
+
+    apiRef.current = {
+      lockPointer: look.lockPointer,
       teleport: performTeleport,
       steal: performSteal,
     };
 
-    let isDragging = false;
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) performTeleport();
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
-    };
-    const onMouseUp = () => {
-      isDragging = false;
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0025;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0022, -1.15, 1.15);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'KeyE') performTeleport();
-      if (e.code === 'KeyF') performSteal();
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
     const onResize = () => {
       if (!container) return;
       const nw = container.clientWidth || 920;
@@ -223,15 +208,6 @@ export function EndermanPovPage() {
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
     };
-
-    let wasInWater = false;
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -242,6 +218,7 @@ export function EndermanPovPage() {
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
+      look.update(dt);
       atmosphere.update(dt, elapsed, 0.9);
       arena.updateDecor(elapsed);
       particles.update(dt);
@@ -255,22 +232,24 @@ export function EndermanPovPage() {
 
       if (statusRef.current === 'playing') {
         elapsedTotal += dt;
-        setElapsedSec(Math.floor(elapsedTotal));
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
+        const curSec = Math.floor(elapsedTotal);
+        if (curSec !== lastSec) {
+          lastSec = curSec;
+          setElapsedSec(curSec);
+        }
 
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) wish.add(right);
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) wish.sub(right);
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) wish.add(right);
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) wish.sub(right);
 
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(5.8);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * 14);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * 14);
+          vel.x = damp(vel.x, wish.x, 14, dt);
+          vel.z = damp(vel.z, wish.z, 14, dt);
         } else {
           vel.x *= Math.exp(-12 * dt);
           vel.z *= Math.exp(-12 * dt);
@@ -278,15 +257,17 @@ export function EndermanPovPage() {
 
         const nx = pos.x + vel.x * dt;
         if (!arena.isWalkableCollision(nx, pos.y, pos.z)) pos.x = nx;
+        else vel.x = 0;
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
+        else vel.z = 0;
 
         const phys = stepPlayerVerticalPhysics(
           arena,
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
           8.0
@@ -294,12 +275,13 @@ export function EndermanPovPage() {
         onGround = phys.onGround;
         wasInWater = phys.inWater;
 
-        // Touching Water Well burns Enderman & panic-teleports back to dry land!
-        if (arena.grid.get(Math.floor(pos.x), 1, Math.floor(pos.z)) === 'water') {
+        // Touching Water Pool burns Enderman & panic-teleports back to dry land!
+        if (arena.isInWater(pos.x, pos.y, pos.z)) {
           soundEngine.playEnderScream();
           soundEngine.playEnderTeleport();
           unlockFact('enderman-water');
           pos.set(15.5, 2.0, 25.0);
+          vel.set(0, 0, 0);
           setWarpFlash(true);
           setTimeout(() => setWarpFlash(false), 260);
           setBanner('💧 WATER BURNS ENDERMEN! You panic-teleported back to dry land!');
@@ -309,8 +291,8 @@ export function EndermanPovPage() {
       // Towering 2.55m Enderman Eye Height!
       camera.position.set(pos.x, pos.y + 2.55, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
       renderer.render(scene, camera);
     };
 
@@ -318,15 +300,9 @@ export function EndermanPovPage() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      look.dispose();
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
   }, [runKey, unlockAchievement, unlockFact]);
@@ -334,19 +310,33 @@ export function EndermanPovPage() {
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#31144d] border border-[#c084fc] font-pixel-ui text-[11px] text-[#f3e8ff]">
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="px-2 py-0.5 bg-[#31144d] border border-[#c084fc] font-pixel-ui text-[10px] text-[#f3e8ff] shrink-0">
               ENDERMAN POV · 2.55M
             </span>
-            <span className="text-sm sm:text-base text-[#e6daf2]">{banner}</span>
+            <span className="text-xs sm:text-sm text-[#e6daf2] truncate" title={banner}>
+              {banner}
+            </span>
           </div>
-          <button onClick={restartGame} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
-            <RotateCcw className="w-3.5 h-3.5" /> Reset
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <button onClick={restartGame} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
+              <RotateCcw className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Reset</span>
+            </button>
+          </div>
         </div>
 
-        <div className="relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
           {/* Subtle Enderman purple vision vignette */}
@@ -376,6 +366,15 @@ export function EndermanPovPage() {
               <Box className="w-3.5 h-3.5" /> [F] Steal Block
             </button>
           </div>
+
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {status !== 'playing' && (
             <div className="absolute inset-0 z-20 bg-[#06070f]/84 backdrop-blur-[3px] flex items-center justify-center p-4">

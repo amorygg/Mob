@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import * as THREE from 'three';
-import { Swords, Cat, Flame, Zap, Shield, Play, RotateCcw, RefreshCw } from 'lucide-react';
+import { Swords, Cat, Flame, Zap, Shield, Play, RotateCcw, RefreshCw, Maximize2, Minimize2 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { createVillageArena } from '../game/world/villageArena';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createCreeperRig } from '../game/models/creeperRig';
+import { createCatRig } from '../game/models/friendlyRigs';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
 import { soundEngine } from '../game/audio/soundEngine';
 import { useGameStore } from '../store/gameStore';
@@ -24,6 +28,7 @@ const CREEPER_HOTBAR = [
 
 export function CreeperMeetPage() {
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
 
@@ -39,7 +44,6 @@ export function CreeperMeetPage() {
 
   const statusRef = useRef<MeetStatus>('ready');
   const slotRef = useRef(1);
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{ useItem: () => void; lockPointer: () => void }>({
     useItem: () => {},
     lockPointer: () => {},
@@ -100,16 +104,11 @@ export function CreeperMeetPage() {
     const atmosphere = createArenaAtmosphere(scene, arena.torchMounts);
     const particles = new ParticleSystem3D(scene);
 
-    // Friendly 3D Cat ally (scares Creepers!)
-    const catGroup = new THREE.Group();
-    const cFur = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
-    const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.62), cFur);
-    cBody.position.y = 0.28;
-    const cHead = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.28), cFur);
-    cHead.position.set(0, 0.38, 0.36);
-    catGroup.add(cBody, cHead);
-    catGroup.visible = false;
-    scene.add(catGroup);
+    // Authentic 3D Cat ally (scares Creepers!)
+    const catRig = createCatRig(1.0);
+    catRig.setTamed(true);
+    catRig.root.visible = false;
+    scene.add(catRig.root);
     const catPos = new THREE.Vector3();
     let catTimer = 0;
 
@@ -117,6 +116,7 @@ export function CreeperMeetPage() {
       rig: ReturnType<typeof createCreeperRig>;
       pos: THREE.Vector3;
       vel: THREE.Vector3;
+      yaw: number;
       hp: number;
       fuse: number;
       forcedFuse: boolean;
@@ -139,6 +139,7 @@ export function CreeperMeetPage() {
         rig,
         pos: sp.clone(),
         vel: new THREE.Vector3(),
+        yaw: 0,
         hp: 20,
         fuse: 0,
         forcedFuse: false,
@@ -153,11 +154,8 @@ export function CreeperMeetPage() {
     const pos = arena.playerStart.clone();
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = 0;
-    let targetPitch = -0.04;
-    let smoothYaw = 0;
-    let smoothPitch = -0.04;
     let curHp = 20;
+    let wasInWater = false;
 
     const useItem = () => {
       if (statusRef.current !== 'playing') return;
@@ -193,8 +191,8 @@ export function CreeperMeetPage() {
         }
       } else if (slot === 2) {
         catPos.set(pos.x, 2.0, pos.z + 1.2);
-        catGroup.position.copy(catPos);
-        catGroup.visible = true;
+        catRig.root.position.copy(catPos);
+        catRig.root.visible = true;
         catTimer = 14;
         setCatActive(true);
         soundEngine.playCatMeow();
@@ -225,60 +223,37 @@ export function CreeperMeetPage() {
       }
     };
 
-    apiRef.current = {
-      useItem,
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // fallback
-        }
-      },
-    };
-
-    let isDragging = false;
-    let wasInWater = false;
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (e.button === 2) {
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: 0,
+      initialPitch: -0.04,
+      isPlaying: () => statusRef.current === 'playing',
+      onLeftClick: useItem,
+      onRightClick: () => {
         const res = arena.toggleNearestDoor(pos, 4.4);
         if (res === 'opened' || res === 'closed') {
           soundEngine.playDoorToggle(res === 'opened');
           setLog(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
         }
-        return;
-      }
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) useItem();
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
+      },
+      onKeyDown: (e) => {
+        if (e.code === 'Digit1') setSelectedSlot(1);
+        if (e.code === 'Digit2') setSelectedSlot(2);
+        if (e.code === 'Digit3') setSelectedSlot(3);
+        if (e.code === 'Digit4') setSelectedSlot(4);
+        if (e.code === 'Digit5') setSelectedSlot(5);
+        if (e.code === 'KeyE') useItem();
+      },
+      onWheel: (e) => {
+        setSelectedSlot((prev) => (e.deltaY > 0 ? (prev % 5) + 1 : ((prev + 3) % 5) + 1));
+      },
+    });
+
+    apiRef.current = {
+      useItem,
+      lockPointer: look.lockPointer,
     };
-    const onMouseUp = () => {
-      isDragging = false;
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0025;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0022, -1.15, 1.15);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'Digit1') setSelectedSlot(1);
-      if (e.code === 'Digit2') setSelectedSlot(2);
-      if (e.code === 'Digit3') setSelectedSlot(3);
-      if (e.code === 'Digit4') setSelectedSlot(4);
-      if (e.code === 'Digit5') setSelectedSlot(5);
-      if (e.code === 'KeyE') useItem();
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
+
     const onResize = () => {
       if (!container) return;
       const nw = container.clientWidth || 920;
@@ -287,13 +262,6 @@ export function CreeperMeetPage() {
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
     };
-
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -304,25 +272,23 @@ export function CreeperMeetPage() {
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
+      look.update(dt);
       atmosphere.update(dt, elapsed, 0.7);
       particles.update(dt);
 
       if (statusRef.current === 'playing') {
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
-
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) wish.add(right);
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) wish.sub(right);
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) wish.add(right);
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) wish.sub(right);
 
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(5.8);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * 14);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * 14);
+          vel.x = damp(vel.x, wish.x, 14, dt);
+          vel.z = damp(vel.z, wish.z, 14, dt);
         } else {
           vel.x *= Math.exp(-12 * dt);
           vel.z *= Math.exp(-12 * dt);
@@ -330,15 +296,17 @@ export function CreeperMeetPage() {
 
         const nx = pos.x + vel.x * dt;
         if (!arena.isWalkableCollision(nx, pos.y, pos.z)) pos.x = nx;
+        else vel.x = 0;
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
+        else vel.z = 0;
 
         const phys = stepPlayerVerticalPhysics(
           arena,
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
           7.9
@@ -348,14 +316,15 @@ export function CreeperMeetPage() {
 
         if (catTimer > 0) {
           catTimer -= dt;
-          catGroup.position.y = 2.0 + Math.abs(Math.sin(elapsed * 8)) * 0.1;
+          catRig.root.position.set(catPos.x, 2.0, catPos.z);
+          catRig.updatePose({ elapsed, walking: 0.25 });
           if (catTimer <= 0) {
-            catGroup.visible = false;
+            catRig.root.visible = false;
             setCatActive(false);
           }
         }
 
-        // Update Creepers AI
+        // Update Creepers AI with silky damped turning!
         for (const c of creepers) {
           if (!c.alive) {
             c.respawnTimer -= dt;
@@ -398,7 +367,7 @@ export function CreeperMeetPage() {
             if (!arena.isWalkableCollision(mx, c.pos.y, c.pos.z)) c.pos.x = mx;
             if (!arena.isWalkableCollision(c.pos.x, c.pos.y, mz)) c.pos.z = mz;
             c.fuse = Math.max(0, c.fuse - dt * 2);
-            c.rig.root.lookAt(c.pos.x + away.x * 2, 2.0, c.pos.z + away.z * 2);
+            c.yaw = dampAngle(c.yaw, Math.atan2(away.x, away.z), 8.0, dt);
             c.rig.updatePose({ elapsed: elapsed * 1.4, walking: 1, fuse: 0 });
           } else {
             if (c.forcedFuse || distP < 3.2) {
@@ -408,7 +377,6 @@ export function CreeperMeetPage() {
               }
               c.fuse += dt / 1.5;
               if (c.fuse >= 1.0) {
-                // DETONATE!
                 c.alive = false;
                 c.rig.root.visible = false;
                 c.respawnTimer = 6;
@@ -442,18 +410,20 @@ export function CreeperMeetPage() {
               if (!arena.isWalkableCollision(mx, c.pos.y, c.pos.z)) c.pos.x = mx;
               if (!arena.isWalkableCollision(c.pos.x, c.pos.y, mz)) c.pos.z = mz;
             }
-            c.rig.root.lookAt(pos.x, 2.0, pos.z);
+            c.yaw = dampAngle(c.yaw, Math.atan2(pos.x - c.pos.x, pos.z - c.pos.z), 7.5, dt);
             c.rig.updatePose({ elapsed, walking: c.fuse > 0 ? 0 : 1, fuse: c.fuse });
           }
 
+          c.pos.y = damp(c.pos.y, arena.getFloorHeight(c.pos.x, c.pos.y, c.pos.z), 12, dt);
           c.rig.root.position.copy(c.pos);
+          c.rig.root.rotation.y = c.yaw;
         }
       }
 
       camera.position.set(pos.x, pos.y + 1.65, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
       renderer.render(scene, camera);
     };
 
@@ -461,15 +431,9 @@ export function CreeperMeetPage() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      look.dispose();
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
   }, [runKey, unlockAchievement, unlockFact]);
@@ -477,19 +441,33 @@ export function CreeperMeetPage() {
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#1b3d1e] border border-[#4ade80] font-pixel-ui text-[11px] text-[#bbf7d0]">
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="px-2 py-0.5 bg-[#1b3d1e] border border-[#4ade80] font-pixel-ui text-[10px] text-[#bbf7d0] shrink-0">
               MEET CREEPER
             </span>
-            <span className="text-sm sm:text-base text-[#e0f2dc]">{log}</span>
+            <span className="text-xs sm:text-sm text-[#e0f2dc] truncate" title={log}>
+              {log}
+            </span>
           </div>
-          <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div className="relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
           {boomFlash && <div className="pointer-events-none absolute inset-0 bg-white/75" />}
 
@@ -536,6 +514,15 @@ export function CreeperMeetPage() {
               );
             })}
           </div>
+
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {status !== 'playing' && (
             <div className="absolute inset-0 z-20 bg-[#06070f]/84 backdrop-blur-[3px] flex items-center justify-center p-4">

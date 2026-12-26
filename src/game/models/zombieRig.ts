@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getVoxelTextures } from '../textures/voxelTextures';
 import { createIronHelmetMesh } from '../engine/arenaEffects';
+import { createMobMotionState, stepMobMotion } from './smoothMotion';
 
 export type ZombieVariant = 'normal' | 'baby' | 'helmet' | 'drowned' | 'husk' | 'zombie-villager';
 
@@ -31,6 +32,7 @@ export interface ZombieRig {
   setBurning: (burning: boolean) => void;
   setSensesVisible: (visible: boolean) => void;
   updateFire: (elapsed: number) => void;
+  updatePose: (opts: { elapsed: number; walking?: number; attacking?: number }) => void;
   updateExpression: (opts: {
     elapsed: number;
     lookX?: number;
@@ -352,6 +354,8 @@ export function createZombieRig(scale = 1, variant: ZombieVariant = 'normal'): Z
 
   root.add(sensesGroup);
 
+  const motion = createMobMotionState();
+
   return {
     root,
     spine,
@@ -393,6 +397,24 @@ export function createZombieRig(scale = 1, variant: ZombieVariant = 'normal'): Z
         child.scale.y = 0.75 + Math.abs(Math.sin(elapsed * 14 + i * 1.4)) * 0.85;
         child.position.y = 0.4 + ((i * 0.27 + elapsed * 1.6) % 1.45);
       });
+    },
+    updatePose({ elapsed, walking = 0, attacking = 0 }) {
+      const strideSpeed = variant === 'baby' ? 11.5 : 6.8;
+      const m = stepMobMotion(motion, elapsed, walking, attacking, strideSpeed);
+      leftLegRig.hip.rotation.x = m.stride * 0.58;
+      rightLegRig.hip.rotation.x = -m.stride * 0.58;
+      leftLegRig.knee.rotation.x = Math.max(0, -m.stride) * 0.48;
+      rightLegRig.knee.rotation.x = Math.max(0, m.stride) * 0.48;
+
+      const reach = -Math.PI * 0.44 - m.action * 0.35;
+      leftArmRig.shoulder.rotation.x = reach + m.stride * 0.14 + m.breath;
+      rightArmRig.shoulder.rotation.x = reach - m.stride * 0.14 - m.breath;
+      leftArmRig.elbow.rotation.x = -0.32 - m.action * 0.18;
+      rightArmRig.elbow.rotation.x = -0.32 - m.action * 0.18;
+
+      spine.position.y = 0.74 + m.bob * 0.75 + m.breath;
+      spine.rotation.z = m.stride * 0.045;
+      spine.rotation.x = 0.06 * m.walk + 0.12 * m.action;
     },
     updateExpression({ elapsed, lookX = 0, lookY = 0, angry = 0, jawOpen = 0, blinkForce = false }) {
       // Natural periodic blink (~150ms every 3.4s)

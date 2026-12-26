@@ -1,23 +1,71 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import * as THREE from 'three';
-import { Crosshair, Play, RotateCcw, Shield, BookOpen, Disc, Zap } from 'lucide-react';
+import { Crosshair, Play, RotateCcw, Shield, BookOpen, Disc, Zap, Maximize2, Minimize2 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { VillageArena } from '../game/world/villageArena';
 import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import type { SkeletonVariant } from '../game/models/skeletonRig';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createVillagerRig } from '../game/models/villagerRig';
+import { createCreeperRig } from '../game/models/creeperRig';
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
 import { soundEngine } from '../game/audio/soundEngine';
 import { useGameStore } from '../store/gameStore';
 
 type GameStatus = 'ready' | 'playing' | 'won';
 
+const VARIANT_META: Record<
+  SkeletonVariant,
+  { badge: string; title: string; subtitle: string; startBtn: string; accent: string; tipColor: number }
+> = {
+  normal: {
+    badge: 'SKELETON POV · ARCHER',
+    title: 'BECOME THE SKELETON',
+    subtitle:
+      "Step into the Skeleton's 1.74m bony eyes! Hold Left Click (or E) to draw your bow with sniper zoom, lead moving targets across the moonlit village, and snipe the green Creeper to drop a Music Disc!",
+    startBtn: 'DRAW BOW & START',
+    accent: '#99f0ff',
+    tipColor: 0x99f0ff,
+  },
+  stray: {
+    badge: 'STRAY POV · FROST ARCHER',
+    title: 'BECOME THE STRAY',
+    subtitle:
+      'Hunt across the snowy tundra with glacial Arrows of Slowness! Hold Left Click (or E) to draw frost-tipped arrows that chill moving targets and drop a Music Disc from the Creeper!',
+    startBtn: 'DRAW FROST BOW',
+    accent: '#7dd3fc',
+    tipColor: 0x38bdf8,
+  },
+  bogged: {
+    badge: 'BOGGED POV · POISON ARCHER',
+    title: 'BECOME THE BOGGED',
+    subtitle:
+      'Stalk the misty swamp with venomous Poison Arrows and faster bow draw! Snipe all 6 targets including the roaming Creeper with your toxic Swamp arrows!',
+    startBtn: 'DRAW POISON BOW',
+    accent: '#a3e635',
+    tipColor: 0x84cc16,
+  },
+  wither: {
+    badge: 'WITHER SKELETON POV · STONE SWORD',
+    title: 'BECOME THE WITHER SKELETON',
+    subtitle:
+      'Tower at 2.12m eye height in the Nether Fortress! Wield a Stone Sword — Left Click or press E to unleash a dark Wither Slash & melee cleave that withers targets on impact!',
+    startBtn: 'UNSHEATHE STONE SWORD',
+    accent: '#c084fc',
+    tipColor: 0xa855f7,
+  },
+};
+
 export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVariant }) {
+  const meta = VARIANT_META[variant];
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
 
@@ -29,16 +77,32 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
   const [discDropped, setDiscDropped] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [banner, setBanner] = useState(
-    'Hold LEFT CLICK or E to draw your Bow, release to snipe all 6 targets! Snipe the green Creeper for a Music Disc!'
+    variant === 'wither'
+      ? 'Left Click or E to cleave with your Stone Sword & fire dark Wither Slashes! Clear all 6 targets!'
+      : 'Hold LEFT CLICK or E to draw your Bow, release to snipe all 6 targets! Snipe the Creeper for a Music Disc!'
   );
   const [runKey, setRunKey] = useState(0);
 
   const statusRef = useRef<GameStatus>('ready');
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{ lockPointer: () => void; quickFire: () => void }>({
     lockPointer: () => {},
     quickFire: () => {},
   });
+
+  useEffect(() => {
+    setStatus('ready');
+    statusRef.current = 'ready';
+    setHits(0);
+    setArrowsFired(0);
+    setDiscDropped(false);
+    setElapsedSec(0);
+    setDrawPower(0);
+    setBanner(
+      variant === 'wither'
+        ? 'Left Click or E to cleave with your Stone Sword & fire dark Wither Slashes! Clear all 6 targets!'
+        : 'Hold LEFT CLICK or E to draw your Bow, release to snipe all 6 targets! Snipe the Creeper for a Music Disc!'
+    );
+  }, [variant]);
 
   useEffect(() => {
     statusRef.current = status;
@@ -113,40 +177,62 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
     const atmosphere = createArenaAtmosphere(scene, arena.torchMounts);
     const particles = new ParticleSystem3D(scene);
 
-    // First-person BONY SKELETON ARM + SCULPTED BOW & PULLING ARROW attached to camera!
+    // First-person BONY ARM + VARIANT WEAPON (Stone Sword for Wither Skeleton, Sculpted Bow for Archers!)
+    const isWither = variant === 'wither';
+    const boneColor = isWither ? 0x2a252a : variant === 'stray' ? 0xbdd9ec : variant === 'bogged' ? 0x9db488 : 0xffffff;
+    const tipColor = VARIANT_META[variant].tipColor;
+
     const bowRig = new THREE.Group();
     bowRig.position.set(0.42, -0.32, -0.62);
     const boneArm = new THREE.Mesh(
       new THREE.BoxGeometry(0.09, 0.09, 0.48),
-      new THREE.MeshLambertMaterial({ map: tex.skeletonBone })
+      new THREE.MeshLambertMaterial({ map: tex.skeletonBone, color: boneColor })
     );
     boneArm.position.set(0.06, -0.08, 0.14);
     const woodMat = new THREE.MeshLambertMaterial({ color: 0x805632 });
-    const bowTop = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.055), woodMat);
-    bowTop.position.set(0, 0.17, -0.1);
-    bowTop.rotation.x = -0.32;
-    const bowBot = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.055), woodMat);
-    bowBot.position.set(0, -0.17, -0.1);
-    bowBot.rotation.x = 0.32;
-    const bowStr = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.64, 0.015), new THREE.MeshBasicMaterial({ color: 0xe6edf5 }));
-    bowStr.position.set(0, 0, -0.02);
-
     const fpArrow = new THREE.Group();
-    const fpShaft = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.56), woodMat);
-    const fpTip = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.065, 0.08), new THREE.MeshBasicMaterial({ color: 0x99f0ff }));
-    fpTip.position.z = -0.3;
-    fpArrow.add(fpShaft, fpTip);
-    fpArrow.position.set(0, 0, -0.18);
 
-    bowRig.add(boneArm, bowTop, bowBot, bowStr, fpArrow);
+    if (isWither) {
+      // Authentic Wither Skeleton Stone Sword in first-person!
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.065, 0.62, 0.045),
+        new THREE.MeshLambertMaterial({ color: 0x6e737b, emissive: 0x241033, emissiveIntensity: 0.35 })
+      );
+      blade.position.set(-0.02, 0.28, -0.14);
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.055, 0.065), new THREE.MeshLambertMaterial({ color: 0x454952 }));
+      guard.position.set(-0.02, -0.02, -0.14);
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.17, 0.055), woodMat);
+      grip.position.set(-0.02, -0.13, -0.14);
+      bowRig.add(boneArm, blade, guard, grip);
+    } else {
+      const bowTop = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.055), woodMat);
+      bowTop.position.set(0, 0.17, -0.1);
+      bowTop.rotation.x = -0.32;
+      const bowBot = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.055), woodMat);
+      bowBot.position.set(0, -0.17, -0.1);
+      bowBot.rotation.x = 0.32;
+      const bowStr = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.64, 0.015), new THREE.MeshBasicMaterial({ color: 0xe6edf5 }));
+      bowStr.position.set(0, 0, -0.02);
+
+      const fpShaft = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.56), woodMat);
+      const fpTip = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.068, 0.085), new THREE.MeshBasicMaterial({ color: tipColor }));
+      fpTip.position.z = -0.3;
+      fpArrow.add(fpShaft, fpTip);
+      fpArrow.position.set(0, 0, -0.18);
+      bowRig.add(boneArm, bowTop, bowBot, bowStr, fpArrow);
+    }
+
     camera.add(bowRig);
     scene.add(camera);
 
-    // Build 6 Archery Targets across the village (5 patrol targets + 1 Green Creeper Bonus Target!)
+    // Build 6 Archery/Combat Targets (5 animated Villagers + 1 REAL 3D Creeper Bonus Target!)
     interface TargetActor {
       mesh: THREE.Group;
+      villagerRig?: ReturnType<typeof createVillagerRig>;
+      creeperRig?: ReturnType<typeof createCreeperRig>;
       basePos: THREE.Vector3;
       pos: THREE.Vector3;
+      yaw: number;
       patrolAxis: 'x' | 'z';
       patrolRange: number;
       speed: number;
@@ -167,39 +253,41 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
 
     targetConfigs.forEach((cfg, idx) => {
       const grp = new THREE.Group();
+      let villagerRig: ReturnType<typeof createVillagerRig> | undefined;
+      let creeperRig: ReturnType<typeof createCreeperRig> | undefined;
       if (cfg.isCreeper) {
-        // Stylized Green Creeper Silhouette Target (snipe it to unlock Music Disc fact!)
-        const cMat = new THREE.MeshLambertMaterial({ color: 0x3ea838 });
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.32), cMat);
-        body.position.y = 0.95;
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 0.52), cMat);
-        head.position.y = 1.66;
-        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.03), new THREE.MeshBasicMaterial({ color: 0x0b120b }));
-        eyeL.position.set(-0.11, 1.72, 0.27);
-        const eyeR = eyeL.clone();
-        eyeR.position.x = 0.11;
-        const feet = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.5, 0.56), cMat);
-        feet.position.y = 0.25;
-        grp.add(body, head, eyeL, eyeR, feet);
+        // Real authentic 3D Creeper Rig (snipe it to unlock Music Disc fact!)
+        creeperRig = createCreeperRig(1.0);
+        grp.add(creeperRig.root);
+        const discHalo = new THREE.Mesh(
+          new THREE.TorusGeometry(0.24, 0.05, 6, 16),
+          new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+        );
+        discHalo.rotation.x = Math.PI / 2;
+        discHalo.position.y = 2.15;
+        grp.add(discHalo);
       } else {
-        const vRig = createVillagerRig(1.0);
-        grp.add(vRig.root);
-        // Red bullseye halo above target
+        villagerRig = createVillagerRig(1.0);
+        grp.add(villagerRig.root);
         const halo = new THREE.Mesh(
-          new THREE.BoxGeometry(0.28, 0.28, 0.28),
+          new THREE.BoxGeometry(0.26, 0.26, 0.26),
           new THREE.MeshBasicMaterial({ color: 0xff5252 })
         );
-        halo.position.y = 2.35;
+        halo.position.y = 2.38;
         grp.add(halo);
       }
 
-      const bp = new THREE.Vector3(cfg.x, 2.0, cfg.z);
+      const floorY = arena.getFloorHeight(cfg.x, 2.5, cfg.z);
+      const bp = new THREE.Vector3(cfg.x, floorY, cfg.z);
       grp.position.copy(bp);
       scene.add(grp);
       targets.push({
         mesh: grp,
+        villagerRig,
+        creeperRig,
         basePos: bp,
         pos: bp.clone(),
+        yaw: 0,
         patrolAxis: cfg.axis,
         patrolRange: cfg.range,
         speed: cfg.speed,
@@ -209,29 +297,99 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
       });
     });
 
-    // Live 3D Physics Arrows
+    // Live 3D Physics Arrows / Wither Slashes
     interface ArrowProj {
       mesh: THREE.Group;
       pos: THREE.Vector3;
       vel: THREE.Vector3;
       stuck: boolean;
       life: number;
+      isWitherWave: boolean;
     }
     const arrows: ArrowProj[] = [];
+    let swordSwing = 0;
+
+    const recordTargetElim = (t: TargetActor, center: THREE.Vector3) => {
+      t.alive = false;
+      t.mesh.visible = false;
+      hitCount++;
+      setHits(hitCount);
+      soundEngine.playCureChime();
+      particles.burst(center, t.isCreeper ? 0x4ade80 : tipColor, 18, 4.6);
+
+      if (t.isCreeper) {
+        setDiscDropped(true);
+        unlockFact('skeleton-disc');
+        unlockAchievement('music-disc-sniper', 'Music Disc Sniper', 'Sniped a Creeper as a Skeleton!');
+        setBanner('💿 BULLSEYE! Taking down the Creeper dropped a rare Music Disc!');
+      } else if (variant === 'stray') {
+        setBanner(`❄️ FROST ARROW HIT! Target chilled (${hitCount}/${totalTargets})!`);
+      } else if (variant === 'bogged') {
+        setBanner(`☠️ POISON ARROW HIT! Target withered (${hitCount}/${totalTargets})!`);
+      } else if (variant === 'wither') {
+        setBanner(`⚔️ WITHER CLEAVE! Target afflicted (${hitCount}/${totalTargets})!`);
+      } else {
+        setBanner(`🎯 DIRECT HIT! ${hitCount}/${totalTargets} targets cleared!`);
+      }
+
+      if (hitCount >= totalTargets) {
+        soundEngine.playWin();
+        setStatus('won');
+        statusRef.current = 'won';
+        unlockFact('skeleton-strafe');
+        if (document.pointerLockElement) document.exitPointerLock();
+      }
+    };
 
     const fireArrow = (charge: number) => {
       const power = 0.35 + charge * 0.65;
-      soundEngine.playBowTwang(power);
       setArrowsFired((n) => n + 1);
 
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      const startPos = camera.position.clone().addScaledVector(dir, 0.72);
+
+      if (isWither) {
+        swordSwing = 1.0;
+        soundEngine.playSwordSwing();
+        // Immediate wide melee cleave in front of Wither Skeleton
+        for (const t of targets) {
+          if (!t.alive) continue;
+          const center = t.pos.clone().add(new THREE.Vector3(0, 1.05, 0));
+          if (pos.distanceTo(t.pos) < 4.4) {
+            recordTargetElim(t, center);
+          }
+        }
+        // Plus a dark Wither Slash arc so distant fortress targets are reachable too!
+        const slashGrp = new THREE.Group();
+        const arc = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.14, 0.22),
+          new THREE.MeshBasicMaterial({ color: 0xa855f7 })
+        );
+        const core = new THREE.Mesh(
+          new THREE.BoxGeometry(0.55, 0.08, 0.28),
+          new THREE.MeshBasicMaterial({ color: 0x1e1328 })
+        );
+        slashGrp.add(arc, core);
+        slashGrp.position.copy(startPos);
+        slashGrp.lookAt(startPos.clone().add(dir));
+        scene.add(slashGrp);
+        arrows.push({
+          mesh: slashGrp,
+          pos: startPos,
+          vel: dir.multiplyScalar(22),
+          stuck: false,
+          life: 2.2,
+          isWitherWave: true,
+        });
+        return;
+      }
+
+      soundEngine.playBowTwang(power);
       const arrowGrp = new THREE.Group();
       const sh = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.65), woodMat);
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.09), new THREE.MeshBasicMaterial({ color: 0x99f0ff }));
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.095), new THREE.MeshBasicMaterial({ color: tipColor }));
       tip.position.z = -0.34;
       arrowGrp.add(sh, tip);
-
-      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-      const startPos = camera.position.clone().addScaledVector(dir, 0.65);
       arrowGrp.position.copy(startPos);
       arrowGrp.lookAt(startPos.clone().add(dir));
       scene.add(arrowGrp);
@@ -242,87 +400,73 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
         vel: dir.multiplyScalar(14 + power * 24),
         stuck: false,
         life: 6.0,
+        isWitherWave: false,
       });
     };
 
-    // Player Skeleton Physics (eyeHeight = 1.74!)
+    // Player Skeleton Physics (Wither Skeleton = 2.12m eye height, others = 1.74m!)
+    const eyeHeight = isWither ? 2.12 : 1.74;
     const pos = new THREE.Vector3(15.5, 2.0, 25.5);
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = 0; // looking north toward village targets (-Z)
-    let targetPitch = -0.02;
-    let smoothYaw = targetYaw;
-    let smoothPitch = targetPitch;
     let smoothFov = 73;
     let drawing = false;
     let curDraw = 0;
     let hitCount = 0;
     let elapsedTotal = 0;
     let hudAccum = 0;
-
-    apiRef.current = {
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // Drag fallback
-        }
-      },
-      quickFire: () => {
-        if (statusRef.current === 'playing') fireArrow(0.85);
-      },
-    };
-
-    let isDragging = false;
     let wasInWater = false;
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (e.button === 2) {
+
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: 0,
+      initialPitch: -0.02,
+      isPlaying: () => statusRef.current === 'playing',
+      onRightClick: () => {
         const res = arena.toggleNearestDoor(pos, 4.4);
         if (res === 'opened' || res === 'closed') {
           soundEngine.playDoorToggle(res === 'opened');
           setBanner(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
         }
-        return;
-      }
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) drawing = true;
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
+      },
+      onLeftClick: () => {
+        if (isWither) {
+          fireArrow(1);
+        } else {
+          drawing = true;
+        }
+      },
+      onLeftRelease: () => {
+        if (!isWither && drawing && statusRef.current === 'playing') {
+          fireArrow(curDraw);
+          drawing = false;
+          curDraw = 0;
+          setDrawPower(0);
+        }
+      },
+      onKeyDown: (e) => {
+        if (e.code === 'KeyE' && statusRef.current === 'playing') {
+          if (isWither) fireArrow(1);
+          else drawing = true;
+        }
+      },
+      onKeyUp: (e) => {
+        if (!isWither && e.code === 'KeyE' && drawing && statusRef.current === 'playing') {
+          fireArrow(curDraw);
+          drawing = false;
+          curDraw = 0;
+          setDrawPower(0);
+        }
+      },
+    });
+
+    apiRef.current = {
+      lockPointer: () => look.lockPointer(),
+      quickFire: () => {
+        if (statusRef.current === 'playing') fireArrow(0.85);
+      },
     };
-    const onMouseUp = () => {
-      isDragging = false;
-      if (drawing && statusRef.current === 'playing') {
-        fireArrow(curDraw);
-        drawing = false;
-        curDraw = 0;
-        setDrawPower(0);
-      }
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0024;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0022, -1.15, 1.15);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'KeyE' && statusRef.current === 'playing') drawing = true;
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-      if (e.code === 'KeyE' && drawing && statusRef.current === 'playing') {
-        fireArrow(curDraw);
-        drawing = false;
-        curDraw = 0;
-        setDrawPower(0);
-      }
-    };
+
     const onResize = () => {
       if (!container) return;
       const nw = container.clientWidth || 920;
@@ -331,13 +475,6 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
     };
-
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -353,38 +490,38 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
 
       if (statusRef.current === 'playing') {
         elapsedTotal += dt;
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
+        look.update(dt);
 
-        // Bow draw charge & sniper FOV zoom!
-        if (drawing) {
-          curDraw = Math.min(1, curDraw + dt * 1.35);
+        // Bow draw charge & sniper FOV zoom (Bogged draws faster!)
+        if (!isWither && drawing) {
+          curDraw = Math.min(1, curDraw + dt * (variant === 'bogged' ? 1.7 : 1.35));
         }
-        const targetFov = drawing ? 73 - curDraw * 15 : 73;
-        smoothFov += (targetFov - smoothFov) * Math.min(1, dt * 10);
+        const targetFov = !isWither && drawing ? 73 - curDraw * 15 : 73;
+        smoothFov = damp(smoothFov, targetFov, 10, dt);
         if (Math.abs(camera.fov - smoothFov) > 0.05) {
           camera.fov = smoothFov;
           camera.updateProjectionMatrix();
         }
 
         // Smooth Skeleton strafing movement!
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) wish.add(right);
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) wish.sub(right);
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) wish.add(right);
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) wish.sub(right);
 
-        const sprinting = Boolean(keysRef.current['ShiftLeft'] || keysRef.current['ShiftRight']);
-        const speed = drawing ? 3.2 : sprinting ? 6.8 : 4.8;
+        const sprinting = Boolean(look.keys['ShiftLeft'] || look.keys['ShiftRight']);
+        const baseSpd = isWither ? 5.6 : 4.8;
+        const speed = !isWither && drawing ? 3.2 : sprinting ? baseSpd + 2.0 : baseSpd;
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(speed);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * 14);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * 14);
+          vel.x = damp(vel.x, wish.x, 14, dt);
+          vel.z = damp(vel.z, wish.z, 14, dt);
         } else {
-          vel.x *= Math.exp(-12 * dt);
-          vel.z *= Math.exp(-12 * dt);
+          vel.x = damp(vel.x, 0, 12, dt);
+          vel.z = damp(vel.z, 0, 12, dt);
         }
 
         const nx = pos.x + vel.x * dt;
@@ -397,72 +534,54 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
-          7.9
+          { jumpVel: 7.9, entityHeight: eyeHeight + 0.16 }
         );
         onGround = phys.onGround;
         wasInWater = phys.inWater;
 
-        // Move patrolling Targets
+        // Smoothly move & turn patrolling Targets!
         for (const t of targets) {
           if (!t.alive) continue;
           const off = Math.sin(elapsed * t.speed + t.seed) * t.patrolRange;
-          t.pos.set(
-            t.basePos.x + (t.patrolAxis === 'x' ? off : 0),
-            2.0,
-            t.basePos.z + (t.patrolAxis === 'z' ? off : 0)
-          );
+          const tx = t.basePos.x + (t.patrolAxis === 'x' ? off : 0);
+          const tz = t.basePos.z + (t.patrolAxis === 'z' ? off : 0);
+          const ty = arena.getFloorHeight(tx, t.pos.y + 0.3, tz);
+          t.pos.set(tx, damp(t.pos.y, ty, 14, dt), tz);
           t.mesh.position.copy(t.pos);
-          t.mesh.lookAt(pos.x, 2.0, pos.z);
+          t.yaw = dampAngle(t.yaw, Math.atan2(pos.x - t.pos.x, pos.z - t.pos.z), 6.5, dt);
+          t.mesh.rotation.y = t.yaw;
+          t.villagerRig?.updatePose({ elapsed, walking: 0.85, panic: false });
+          t.creeperRig?.updatePose({ elapsed, walking: 0.9, fuse: 0 });
         }
 
-        // Update 3D physics Arrows & Hit Detection
+        // Update 3D physics Arrows & Wither Slashes
         for (let i = arrows.length - 1; i >= 0; i--) {
           const a = arrows[i];
           a.life -= dt;
           if (!a.stuck) {
-            a.vel.y -= 14.5 * dt; // Realistic bow gravity arc!
+            if (!a.isWitherWave) a.vel.y -= 14.5 * dt;
             a.pos.addScaledVector(a.vel, dt);
             a.mesh.position.copy(a.pos);
             a.mesh.lookAt(a.pos.clone().add(a.vel));
 
-            // Hit solid block?
-            if (arena.grid.isSolid(Math.floor(a.pos.x), Math.floor(a.pos.y), Math.floor(a.pos.z)) || a.pos.y <= 2.02) {
-              a.stuck = true;
+            if (arena.grid.isSolid(Math.floor(a.pos.x), Math.floor(a.pos.y), Math.floor(a.pos.z)) || a.pos.y <= 1.2) {
+              if (a.isWitherWave) {
+                a.life = 0;
+              } else {
+                a.stuck = true;
+              }
               soundEngine.playHit();
-              particles.burst(a.pos, 0xcbd5e1, 5, 2.4);
+              particles.burst(a.pos, tipColor, 6, 2.6);
             } else {
-              // Hit Target?
               for (const t of targets) {
                 if (!t.alive) continue;
                 const center = t.pos.clone().add(new THREE.Vector3(0, 1.05, 0));
-                if (a.pos.distanceTo(center) < 0.95) {
-                  t.alive = false;
-                  t.mesh.visible = false;
+                if (a.pos.distanceTo(center) < (a.isWitherWave ? 1.25 : 0.98)) {
                   a.life = 0;
-                  hitCount++;
-                  setHits(hitCount);
-                  soundEngine.playCureChime();
-                  particles.burst(center, t.isCreeper ? 0x4ade80 : 0xffd866, 18, 4.6);
-
-                  if (t.isCreeper) {
-                    setDiscDropped(true);
-                    unlockFact('skeleton-disc');
-                    unlockAchievement('music-disc-sniper', 'Music Disc Sniper', 'Sniped a Creeper as a Skeleton!');
-                    setBanner('💿 BULLSEYE! Sniping the Creeper dropped a rare Music Disc!');
-                  } else {
-                    setBanner(`🎯 DIRECT HIT! ${hitCount}/${totalTargets} targets cleared!`);
-                  }
-
-                  if (hitCount >= totalTargets) {
-                    soundEngine.playWin();
-                    setStatus('won');
-                    statusRef.current = 'won';
-                    unlockFact('skeleton-strafe');
-                    if (document.pointerLockElement) document.exitPointerLock();
-                  }
+                  recordTargetElim(t, center);
                   break;
                 }
               }
@@ -483,16 +602,24 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
         }
       }
 
-      // Skeleton Eye Height = 1.74!
-      camera.position.set(pos.x, pos.y + 1.74, pos.z);
+      // Apply Eye Height (2.12m Wither Skeleton, 1.74m Archers)
+      camera.position.set(pos.x, pos.y + eyeHeight, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
 
-      // Animate arrow pulling back on bowstring!
-      fpArrow.position.z = -0.18 + curDraw * 0.24;
-      bowRig.position.x = 0.42 - curDraw * 0.14;
-      bowRig.position.y = -0.32 + curDraw * 0.08 + Math.sin(elapsed * 2.5) * 0.012;
+      // Animate first-person Stone Sword cleave or Bow pullback!
+      if (isWither) {
+        swordSwing = Math.max(0, swordSwing - dt * 5.2);
+        const swingArc = Math.sin(swordSwing * Math.PI);
+        bowRig.position.set(0.42 - swingArc * 0.24, -0.32 + Math.sin(elapsed * 2.4) * 0.014, -0.62 - swingArc * 0.2);
+        bowRig.rotation.set(-swingArc * 1.1, swingArc * 0.55, swingArc * 0.35);
+      } else {
+        fpArrow.position.z = -0.18 + curDraw * 0.24;
+        bowRig.position.x = 0.42 - curDraw * 0.14;
+        bowRig.position.y = -0.32 + curDraw * 0.08 + Math.sin(elapsed * 2.5) * 0.012;
+        bowRig.rotation.set(0, 0, 0);
+      }
 
       renderer.render(scene, camera);
     };
@@ -502,34 +629,45 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
+      look.dispose();
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
-  }, [runKey, totalTargets, unlockAchievement, unlockFact]);
+  }, [variant, runKey, totalTargets, unlockAchievement, unlockFact]);
 
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#1a2b42] border border-[#7dd3fc] font-pixel-ui text-[11px] text-[#bae6fd]">
-              SKELETON POV · ARCHER
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span
+              className="px-2 py-0.5 bg-[#1a2b42] border font-pixel-ui text-[10px] shrink-0"
+              style={{ borderColor: meta.accent, color: meta.accent }}
+            >
+              {meta.badge}
             </span>
-            <span className="text-sm sm:text-base text-[#e2ecf8]">{banner}</span>
+            <span className="text-xs sm:text-sm text-[#e2ecf8] truncate" title={banner}>
+              {banner}
+            </span>
           </div>
-          <button onClick={restartGame} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
-            <RotateCcw className="w-3.5 h-3.5" /> Reset
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <button onClick={restartGame} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
+              <RotateCcw className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Reset</span>
+            </button>
+          </div>
         </div>
 
-        <div className="relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
           {/* Crosshair + Bow Draw Charge Arc */}
@@ -556,7 +694,9 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
               <div className="text-[#99f0ff] flex items-center gap-1.5">
                 <Crosshair className="w-3.5 h-3.5" /> TARGETS: {hits} / {totalTargets}
               </div>
-              <div className="text-[#9eb4d6]">ARROWS: {arrowsFired}</div>
+              <div className="text-[#9eb4d6]">
+                {variant === 'wither' ? 'SLASHES' : 'ARROWS'}: {arrowsFired}
+              </div>
               {discDropped && (
                 <div className="text-[#9dff4d] flex items-center gap-1 text-[10px]">
                   <Disc className="w-3.5 h-3.5" /> MUSIC DISC UNLOCKED!
@@ -570,23 +710,30 @@ export function SkeletonPovPage({ variant = 'normal' }: { variant?: SkeletonVari
 
           <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex gap-2">
             <button onClick={() => apiRef.current.quickFire()} className="mc-btn mc-btn-green px-4 py-1.5 text-xs">
-              <Zap className="w-3.5 h-3.5" /> Quick Fire Arrow
+              <Zap className="w-3.5 h-3.5" /> {variant === 'wither' ? 'Wither Sword Slash' : 'Quick Fire Arrow'}
             </button>
           </div>
+
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {status !== 'playing' && (
             <div className="absolute inset-0 z-20 bg-[#06070f]/84 backdrop-blur-[3px] flex items-center justify-center p-4">
               <div className="dungeons-card max-w-lg w-full p-6 text-center space-y-4">
                 {status === 'ready' ? (
                   <>
-                    <div className="font-pixel-title text-lg text-[#99f0ff]">BECOME THE SKELETON</div>
-                    <p className="text-sm sm:text-base text-[#d2e0ed]">
-                      Step into the Skeleton&apos;s <b>1.74m</b> bony eyes! Hold <b>Left Click</b> (or <b>E</b>) to
-                      draw your bow with sniper zoom, lead moving targets across the moonlit village,
-                      and snipe the green <b>Creeper</b> to drop a Music Disc!
-                    </p>
+                    <div className="font-pixel-title text-lg" style={{ color: meta.accent }}>
+                      {meta.title}
+                    </div>
+                    <p className="text-sm sm:text-base text-[#d2e0ed]">{meta.subtitle}</p>
                     <button onClick={startGame} className="mc-btn mc-btn-green w-full py-3 text-sm">
-                      <Play className="w-4 h-4" /> DRAW BOW &amp; START
+                      <Play className="w-4 h-4" /> {meta.startBtn}
                     </button>
                   </>
                 ) : (

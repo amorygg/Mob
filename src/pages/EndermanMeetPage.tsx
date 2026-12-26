@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import * as THREE from 'three';
-import { Ghost, Droplets, Swords, Sparkles, Apple, Play, RotateCcw, RefreshCw } from 'lucide-react';
+import { Ghost, Droplets, Swords, Sparkles, Apple, Play, RotateCcw, RefreshCw, Maximize2, Minimize2 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { createBiomeArena } from '../game/world/biomeArenas';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createEndermanRig } from '../game/models/endermanRig';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
 import { soundEngine } from '../game/audio/soundEngine';
 import { useGameStore } from '../store/gameStore';
@@ -24,6 +27,7 @@ const ENDER_HOTBAR = [
 
 export function EndermanMeetPage() {
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
 
@@ -40,7 +44,6 @@ export function EndermanMeetPage() {
   const statusRef = useRef<MeetStatus>('ready');
   const slotRef = useRef(1);
   const pumpkinRef = useRef(false);
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{ useItem: () => void; lockPointer: () => void }>({
     useItem: () => {},
     lockPointer: () => {},
@@ -110,6 +113,7 @@ export function EndermanMeetPage() {
     interface EnderActor {
       rig: ReturnType<typeof createEndermanRig>;
       pos: THREE.Vector3;
+      yaw: number;
       hp: number;
       angry: boolean;
       attackCd: number;
@@ -130,6 +134,7 @@ export function EndermanMeetPage() {
       return {
         rig,
         pos: sp.clone(),
+        yaw: 0,
         hp: 40,
         angry: false,
         attackCd: 0,
@@ -144,11 +149,9 @@ export function EndermanMeetPage() {
     const pos = arena.playerStart.clone();
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = 0;
-    let targetPitch = -0.02;
-    let smoothYaw = 0;
-    let smoothPitch = -0.02;
     let curHp = 20;
+    let wasInWater = false;
+    let lastAnyAngry = false;
 
     const useItem = () => {
       if (statusRef.current !== 'playing') return;
@@ -208,11 +211,12 @@ export function EndermanMeetPage() {
           }
         }
       } else if (slot === 4) {
-        const dirVec = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const tx = THREE.MathUtils.clamp(pos.x + dirVec.x * 8, 2, 29);
-        const tz = THREE.MathUtils.clamp(pos.z + dirVec.z * 8, 2, 29);
+        const dirVec = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const tx = THREE.MathUtils.clamp(pos.x + dirVec.x * 9, 2, arena.size - 2);
+        const tz = THREE.MathUtils.clamp(pos.z + dirVec.z * 9, 2, arena.size - 2);
         if (!arena.isWalkableCollision(tx, 2.0, tz)) {
           pos.set(tx, 2.0, tz);
+          vel.set(0, 0, 0);
           soundEngine.playEnderTeleport();
           particles.burst(pos.clone().add(new THREE.Vector3(0, 1.3, 0)), 0xc084fc, 16, 4.0);
           setLog('🟣 Ender Pearl warp!');
@@ -225,50 +229,37 @@ export function EndermanMeetPage() {
       }
     };
 
-    apiRef.current = {
-      useItem,
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // fallback
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: 0,
+      initialPitch: -0.02,
+      isPlaying: () => statusRef.current === 'playing',
+      onLeftClick: useItem,
+      onRightClick: () => {
+        const res = arena.toggleNearestDoor(pos, 4.4);
+        if (res === 'opened' || res === 'closed') {
+          soundEngine.playDoorToggle(res === 'opened');
+          setLog(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
         }
       },
+      onKeyDown: (e) => {
+        if (e.code === 'Digit1') setSelectedSlot(1);
+        if (e.code === 'Digit2') setSelectedSlot(2);
+        if (e.code === 'Digit3') setSelectedSlot(3);
+        if (e.code === 'Digit4') setSelectedSlot(4);
+        if (e.code === 'Digit5') setSelectedSlot(5);
+        if (e.code === 'KeyE') useItem();
+      },
+      onWheel: (e) => {
+        setSelectedSlot((prev) => (e.deltaY > 0 ? (prev % 5) + 1 : ((prev + 3) % 5) + 1));
+      },
+    });
+
+    apiRef.current = {
+      useItem,
+      lockPointer: look.lockPointer,
     };
 
-    let isDragging = false;
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) useItem();
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
-    };
-    const onMouseUp = () => {
-      isDragging = false;
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0025;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0022, -1.15, 1.15);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'Digit1') setSelectedSlot(1);
-      if (e.code === 'Digit2') setSelectedSlot(2);
-      if (e.code === 'Digit3') setSelectedSlot(3);
-      if (e.code === 'Digit4') setSelectedSlot(4);
-      if (e.code === 'Digit5') setSelectedSlot(5);
-      if (e.code === 'KeyE') useItem();
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
     const onResize = () => {
       if (!container) return;
       const nw = container.clientWidth || 920;
@@ -277,15 +268,6 @@ export function EndermanMeetPage() {
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
     };
-
-    let wasInWater = false;
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -296,26 +278,24 @@ export function EndermanMeetPage() {
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
+      look.update(dt);
       atmosphere.update(dt, elapsed, 0.9);
       arena.updateDecor(elapsed);
       particles.update(dt);
 
       if (statusRef.current === 'playing') {
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
-
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) wish.add(right);
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) wish.sub(right);
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) wish.add(right);
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) wish.sub(right);
 
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(5.6);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * 14);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * 14);
+          vel.x = damp(vel.x, wish.x, 14, dt);
+          vel.z = damp(vel.z, wish.z, 14, dt);
         } else {
           vel.x *= Math.exp(-12 * dt);
           vel.z *= Math.exp(-12 * dt);
@@ -323,15 +303,17 @@ export function EndermanMeetPage() {
 
         const nx = pos.x + vel.x * dt;
         if (!arena.isWalkableCollision(nx, pos.y, pos.z)) pos.x = nx;
+        else vel.x = 0;
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
+        else vel.z = 0;
 
         const phys = stepPlayerVerticalPhysics(
           arena,
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
           7.9
@@ -390,8 +372,8 @@ export function EndermanMeetPage() {
             e.tpCd -= dt;
             if (e.tpCd <= 0 && dist > 4.5) {
               e.tpCd = 4.2;
-              const behindX = THREE.MathUtils.clamp(pos.x + (Math.random() - 0.5) * 4, 3, 28);
-              const behindZ = THREE.MathUtils.clamp(pos.z + (Math.random() - 0.5) * 4, 3, 28);
+              const behindX = THREE.MathUtils.clamp(pos.x + (Math.random() - 0.5) * 4, 3, arena.size - 3);
+              const behindZ = THREE.MathUtils.clamp(pos.z + (Math.random() - 0.5) * 4, 3, arena.size - 3);
               if (!arena.isWalkableCollision(behindX, 2.0, behindZ)) {
                 particles.burst(e.pos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xc084fc, 12, 4);
                 e.pos.set(behindX, 2.0, behindZ);
@@ -414,19 +396,24 @@ export function EndermanMeetPage() {
             }
           }
 
+          e.pos.y = damp(e.pos.y, arena.getFloorHeight(e.pos.x, e.pos.y, e.pos.z), 12, dt);
+          e.yaw = dampAngle(e.yaw, Math.atan2(pos.x - e.pos.x, pos.z - e.pos.z), 7.0, dt);
           e.rig.root.position.copy(e.pos);
-          e.rig.root.lookAt(pos.x, 2.0, pos.z);
+          e.rig.root.rotation.y = e.yaw;
           e.rig.setHeldBlockVisible(!e.angry);
           e.rig.updatePose({ elapsed, walking: e.angry ? 1 : 0.1, angry: e.angry ? 1 : 0 });
         }
 
-        setAggroWarning(anyAngry);
+        if (anyAngry !== lastAnyAngry) {
+          lastAnyAngry = anyAngry;
+          setAggroWarning(anyAngry);
+        }
       }
 
       camera.position.set(pos.x, pos.y + 1.65, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
       renderer.render(scene, camera);
     };
 
@@ -434,15 +421,9 @@ export function EndermanMeetPage() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      look.dispose();
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
   }, [runKey, unlockAchievement, unlockFact]);
@@ -450,19 +431,33 @@ export function EndermanMeetPage() {
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#31144d] border border-[#c084fc] font-pixel-ui text-[11px] text-[#f3e8ff]">
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="px-2 py-0.5 bg-[#31144d] border border-[#c084fc] font-pixel-ui text-[10px] text-[#f3e8ff] shrink-0">
               MEET ENDERMAN
             </span>
-            <span className="text-sm sm:text-base text-[#e6daf2]">{log}</span>
+            <span className="text-xs sm:text-sm text-[#e6daf2] truncate" title={log}>
+              {log}
+            </span>
           </div>
-          <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
-        <div className="relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
           {/* Carved Pumpkin Mask Overlay when Slot 1 Pumpkin is worn! */}
@@ -525,6 +520,15 @@ export function EndermanMeetPage() {
               );
             })}
           </div>
+
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {status !== 'playing' && (
             <div className="absolute inset-0 z-20 bg-[#06070f]/84 backdrop-blur-[3px] flex items-center justify-center p-4">

@@ -20,10 +20,15 @@ import {
   RotateCcw,
   BookOpen,
   Eye,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createVillagerRig } from '../game/models/villagerRig';
@@ -142,6 +147,7 @@ const MEET_META: Record<
 export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
   const meta = MEET_META[mobId];
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const unlockFact = useGameStore((s) => s.unlockFact);
 
   const [status, setStatus] = useState<'ready' | 'playing'>('ready');
@@ -152,7 +158,6 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
 
   const statusRef = useRef<'ready' | 'playing'>('ready');
   const slotRef = useRef(1);
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{ useItem: () => void; lockPointer: () => void }>({
     useItem: () => {},
     lockPointer: () => {},
@@ -233,9 +238,10 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
             ]
           ).map((item) => {
             const rig = createVillagerRig(1.0, item.prof);
+            item.pos.y = arena.getFloorHeight(item.pos.x, 2.5, item.pos.z);
             rig.root.position.copy(item.pos);
             scene.add(rig.root);
-            return { rig, pos: item.pos.clone(), panic: false, trading: false, offer: item.offer };
+            return { rig, pos: item.pos.clone(), yaw: 0, panic: false, trading: false, offer: item.offer };
           })
         : [];
     let tradeCycleIdx = 0;
@@ -243,6 +249,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
     let golemActor: {
       rig: ReturnType<typeof createIronGolemRig>;
       pos: THREE.Vector3;
+      yaw: number;
       hp: number;
       swing: number;
       poppy: boolean;
@@ -250,11 +257,11 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
 
     if (mobId === 'iron-golem') {
       const rig = createIronGolemRig(1.0);
-      const sp = new THREE.Vector3(15.5, 2.0, 21.0);
+      const sp = new THREE.Vector3(15.5, arena.getFloorHeight(15.5, 2.5, 21.0), 21.0);
       rig.root.position.copy(sp);
       rig.setDamageStage(2);
       scene.add(rig.root);
-      golemActor = { rig, pos: sp, hp: 50, swing: 0, poppy: false };
+      golemActor = { rig, pos: sp, yaw: 0, hp: 50, swing: 0, poppy: false };
       setStatPill('GOLEM HP: 50/100 (CRACKED)');
     }
 
@@ -262,9 +269,10 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
       mobId === 'pig'
         ? [new THREE.Vector3(13.0, 2.0, 20.5), new THREE.Vector3(16.0, 2.0, 21.5), new THREE.Vector3(18.5, 2.0, 20.0)].map((p) => {
             const rig = createPigRig(1.0);
+            p.y = arena.getFloorHeight(p.x, 2.5, p.z);
             rig.root.position.copy(p);
             scene.add(rig.root);
-            return { rig, pos: p.clone(), saddled: false, boostTimer: 0 };
+            return { rig, pos: p.clone(), yaw: 0, saddled: false, boostTimer: 0 };
           })
         : [];
 
@@ -272,9 +280,10 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
       mobId === 'cow'
         ? [new THREE.Vector3(12.5, 2.0, 20.5), new THREE.Vector3(16.0, 2.0, 21.5), new THREE.Vector3(19.0, 2.0, 20.0)].map((p) => {
             const rig = createCowRig(1.0);
+            p.y = arena.getFloorHeight(p.x, 2.5, p.z);
             rig.root.position.copy(p);
             scene.add(rig.root);
-            return { rig, pos: p.clone() };
+            return { rig, pos: p.clone(), yaw: 0 };
           })
         : [];
     let milkBuckets = 0;
@@ -283,9 +292,10 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
       mobId === 'cat'
         ? [new THREE.Vector3(13.8, 2.0, 20.5), new THREE.Vector3(17.2, 2.0, 20.5)].map((p) => {
             const rig = createCatRig(1.0);
+            p.y = arena.getFloorHeight(p.x, 2.5, p.z);
             rig.root.position.copy(p);
             scene.add(rig.root);
-            return { rig, pos: p.clone(), vy: 0, tamed: false, sitting: false };
+            return { rig, pos: p.clone(), yaw: 0, vy: 0, tamed: false, sitting: false };
           })
         : [];
 
@@ -293,9 +303,10 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
       mobId === 'wolf'
         ? [new THREE.Vector3(13.8, 2.0, 20.5), new THREE.Vector3(17.2, 2.0, 20.5)].map((p) => {
             const rig = createWolfRig(1.0);
+            p.y = arena.getFloorHeight(p.x, 2.5, p.z);
             rig.root.position.copy(p);
             scene.add(rig.root);
-            return { rig, pos: p.clone(), tamed: false, sitting: false, angry: false, hp: 20, maxHp: 40 };
+            return { rig, pos: p.clone(), yaw: 0, tamed: false, sitting: false, angry: false, hp: 20, maxHp: 40 };
           })
         : [];
 
@@ -305,6 +316,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
       root: THREE.Object3D;
       pos: THREE.Vector3;
       vel: THREE.Vector3;
+      yaw: number;
       launched: boolean;
       update: (t: number) => void;
     } | null = null;
@@ -318,7 +330,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
 
     const spawnGuest = (type: 'zombie' | 'creeper' | 'skeleton') => {
       clearGuest();
-      const sp = new THREE.Vector3(15.5, 2.0, 25.5);
+      const sp = new THREE.Vector3(15.5, arena.getFloorHeight(15.5, 2.5, 25.5), 25.5);
       if (type === 'zombie') {
         const z = createZombieRig(1.0, 'normal');
         z.root.position.copy(sp);
@@ -328,13 +340,9 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
           root: z.root,
           pos: sp,
           vel: new THREE.Vector3(),
+          yaw: 0,
           launched: false,
-          update: (t) => {
-            z.leftLeg.rotation.x = Math.sin(t * 7) * 0.6;
-            z.rightLeg.rotation.x = -Math.sin(t * 7) * 0.6;
-            z.leftArm.rotation.x = -Math.PI * 0.45;
-            z.rightArm.rotation.x = -Math.PI * 0.45;
-          },
+          update: (t) => z.updatePose({ elapsed: t, walking: 1, attacking: 0.4 }),
         };
       } else if (type === 'creeper') {
         const c = createCreeperRig(1.0);
@@ -345,6 +353,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
           root: c.root,
           pos: sp,
           vel: new THREE.Vector3(),
+          yaw: 0,
           launched: false,
           update: (t) => c.updatePose({ elapsed: t, walking: 1, fuse: 0 }),
         };
@@ -357,6 +366,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
           root: s.root,
           pos: sp,
           vel: new THREE.Vector3(),
+          yaw: 0,
           launched: false,
           update: (t) => s.updatePose({ elapsed: t, walking: 1, aiming: 0.25 }),
         };
@@ -366,10 +376,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
     const pos = arena.playerStart.clone();
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = Math.PI;
-    let targetPitch = -0.05;
-    let smoothYaw = Math.PI;
-    let smoothPitch = -0.05;
+    let wasInWater = false;
 
     const useItem = () => {
       if (statusRef.current !== 'playing') return;
@@ -399,10 +406,10 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
         } else if (slot === 3) {
           if (!golemActor) {
             const rig = createIronGolemRig(1.0);
-            const gp = new THREE.Vector3(15.5, 2.0, 22.0);
+            const gp = new THREE.Vector3(15.5, arena.getFloorHeight(15.5, 2.5, 22.0), 22.0);
             rig.root.position.copy(gp);
             scene.add(rig.root);
-            golemActor = { rig, pos: gp, hp: 100, swing: 0, poppy: false };
+            golemActor = { rig, pos: gp, yaw: 0, hp: 100, swing: 0, poppy: false };
           }
           soundEngine.playGolemSlam();
           particles.burst(golemActor.pos.clone().add(new THREE.Vector3(0, 1.6, 0)), 0xe2e8f0, 20, 4.5);
@@ -587,60 +594,34 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
       }
     };
 
-    apiRef.current = {
-      useItem,
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // fallback
-        }
-      },
-    };
-
-    let isDragging = false;
-    let wasInWater = false;
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (e.button === 2) {
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: Math.PI,
+      initialPitch: -0.05,
+      isPlaying: () => statusRef.current === 'playing',
+      onRightClick: () => {
         const res = arena.toggleNearestDoor(pos, 4.4);
         if (res === 'opened' || res === 'closed') {
           soundEngine.playDoorToggle(res === 'opened');
           setLog(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
         }
-        return;
-      }
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) useItem();
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
+      },
+      onLeftClick: useItem,
+      onKeyDown: (e) => {
+        if (e.code === 'Digit1') setSelectedSlot(1);
+        if (e.code === 'Digit2') setSelectedSlot(2);
+        if (e.code === 'Digit3') setSelectedSlot(3);
+        if (e.code === 'Digit4') setSelectedSlot(4);
+        if (e.code === 'Digit5') setSelectedSlot(5);
+        if (e.code === 'KeyE') useItem();
+      },
+    });
+
+    apiRef.current = {
+      useItem,
+      lockPointer: () => look.lockPointer(),
     };
-    const onMouseUp = () => {
-      isDragging = false;
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0025;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0022, -1.15, 1.15);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'Digit1') setSelectedSlot(1);
-      if (e.code === 'Digit2') setSelectedSlot(2);
-      if (e.code === 'Digit3') setSelectedSlot(3);
-      if (e.code === 'Digit4') setSelectedSlot(4);
-      if (e.code === 'Digit5') setSelectedSlot(5);
-      if (e.code === 'KeyE') useItem();
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
+
     const onResize = () => {
       if (!container) return;
       const nw = container.clientWidth || 920;
@@ -649,13 +630,6 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
     };
-
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -670,24 +644,23 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
       particles.update(dt);
 
       if (statusRef.current === 'playing') {
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
+        look.update(dt);
 
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) wish.add(right);
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) wish.sub(right);
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) wish.add(right);
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) wish.sub(right);
 
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(5.8);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * 14);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * 14);
+          vel.x = damp(vel.x, wish.x, 14, dt);
+          vel.z = damp(vel.z, wish.z, 14, dt);
         } else {
-          vel.x *= Math.exp(-12 * dt);
-          vel.z *= Math.exp(-12 * dt);
+          vel.x = damp(vel.x, 0, 12, dt);
+          vel.z = damp(vel.z, 0, 12, dt);
         }
 
         const nx = pos.x + vel.x * dt;
@@ -700,7 +673,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
           7.9
@@ -709,7 +682,7 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
         wasInWater = phys.inWater;
       }
 
-      // Animate Villagers
+      // Smoothly animate Villagers
       villagers.forEach((v, i) => {
         if (v.panic) {
           const shelter = new THREE.Vector3(15.5, 2.0, 11.2);
@@ -720,21 +693,25 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
             const mz = v.pos.z + dirTo.z * 3.8 * dt;
             if (!arena.isWalkableCollision(mx, v.pos.y, v.pos.z)) v.pos.x = mx;
             if (!arena.isWalkableCollision(v.pos.x, v.pos.y, mz)) v.pos.z = mz;
-            v.rig.root.lookAt(shelter.x, 2.0, shelter.z);
+            v.yaw = dampAngle(v.yaw, Math.atan2(dirTo.x, dirTo.z), 7.5, dt);
           }
         } else {
           const tx = 13.5 + i * 4.0 + Math.sin(elapsed * 0.6 + i) * 1.6;
           const tz = 20.5 + Math.cos(elapsed * 0.5 + i) * 1.4;
-          v.pos.x += (tx - v.pos.x) * dt * 1.5;
-          v.pos.z += (tz - v.pos.z) * dt * 1.5;
-          v.rig.root.lookAt(pos.x, 2.0, pos.z);
+          const mx = damp(v.pos.x, tx, 2.2, dt);
+          const mz = damp(v.pos.z, tz, 2.2, dt);
+          if (!arena.isWalkableCollision(mx, v.pos.y, v.pos.z)) v.pos.x = mx;
+          if (!arena.isWalkableCollision(v.pos.x, v.pos.y, mz)) v.pos.z = mz;
+          v.yaw = dampAngle(v.yaw, Math.atan2(pos.x - v.pos.x, pos.z - v.pos.z), 5.5, dt);
         }
+        v.pos.y = damp(v.pos.y, arena.getFloorHeight(v.pos.x, v.pos.y + 0.3, v.pos.z), 14, dt);
         v.rig.root.position.copy(v.pos);
+        v.rig.root.rotation.y = v.yaw;
         v.rig.setTrading(v.trading);
-        v.rig.updatePose({ elapsed, walking: 1, panic: v.panic });
+        v.rig.updatePose({ elapsed, walking: 0.75, panic: v.panic });
       });
 
-      // Animate Iron Golem (actively charges & launches guest Zombies!)
+      // Smoothly animate Iron Golem (charges & launches guest Zombies with collision safety!)
       if (golemActor) {
         if (golemActor.swing > 0) golemActor.swing = Math.max(0, golemActor.swing - dt * 2.2);
         let walking = 0;
@@ -744,8 +721,10 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
           if (distZ > 2.2) {
             walking = 1;
             toZ.normalize();
-            golemActor.pos.x += toZ.x * 3.6 * dt;
-            golemActor.pos.z += toZ.z * 3.6 * dt;
+            const gx = golemActor.pos.x + toZ.x * 3.6 * dt;
+            const gz = golemActor.pos.z + toZ.z * 3.6 * dt;
+            if (!arena.isWalkableCollision(gx, golemActor.pos.y, golemActor.pos.z)) golemActor.pos.x = gx;
+            if (!arena.isWalkableCollision(golemActor.pos.x, golemActor.pos.y, gz)) golemActor.pos.z = gz;
           } else {
             golemActor.swing = 1.0;
             guestHostile.launched = true;
@@ -754,11 +733,13 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
             particles.burst(guestHostile.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xffffff, 22, 6.0);
             setLog('💥 BAM!! The Iron Golem just launched the Zombie sky-high!');
           }
-          golemActor.rig.root.lookAt(guestHostile.pos.x, 2.0, guestHostile.pos.z);
+          golemActor.yaw = dampAngle(golemActor.yaw, Math.atan2(guestHostile.pos.x - golemActor.pos.x, guestHostile.pos.z - golemActor.pos.z), 6.5, dt);
         } else {
-          golemActor.rig.root.lookAt(pos.x, 2.0, pos.z);
+          golemActor.yaw = dampAngle(golemActor.yaw, Math.atan2(pos.x - golemActor.pos.x, pos.z - golemActor.pos.z), 4.5, dt);
         }
+        golemActor.pos.y = damp(golemActor.pos.y, arena.getFloorHeight(golemActor.pos.x, golemActor.pos.y + 0.3, golemActor.pos.z), 14, dt);
         golemActor.rig.root.position.copy(golemActor.pos);
+        golemActor.rig.root.rotation.y = golemActor.yaw;
         golemActor.rig.updatePose({
           elapsed,
           walking,
@@ -767,80 +748,96 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
         });
       }
 
-      // Animate Pigs (follow Carrot on a Stick in Slot 1!)
+      // Smoothly animate Pigs (wall-safe following!)
       pigs.forEach((p, idx) => {
         if (p.boostTimer > 0) p.boostTimer -= dt;
         let walking = 0;
         if (slotRef.current === 1 && p.pos.distanceTo(pos) > 2.4 && p.pos.distanceTo(pos) < 12) {
           const toP = pos.clone().sub(p.pos).setY(0).normalize();
           const sp = p.boostTimer > 0 ? 5.8 : 2.9;
-          p.pos.x += toP.x * sp * dt;
-          p.pos.z += toP.z * sp * dt;
-          p.rig.root.lookAt(pos.x, 2.0, pos.z);
+          const mx = p.pos.x + toP.x * sp * dt;
+          const mz = p.pos.z + toP.z * sp * dt;
+          if (!arena.isWalkableCollision(mx, p.pos.y, p.pos.z)) p.pos.x = mx;
+          if (!arena.isWalkableCollision(p.pos.x, p.pos.y, mz)) p.pos.z = mz;
+          p.yaw = dampAngle(p.yaw, Math.atan2(toP.x, toP.z), 7.0, dt);
           walking = 1;
         } else if (p.boostTimer > 0) {
           const ang = elapsed * 2.5 + idx * 2;
-          p.pos.x = 15.5 + Math.cos(ang) * 4.5;
-          p.pos.z = 21.0 + Math.sin(ang) * 3.5;
-          p.rig.root.rotation.y = -ang;
+          const mx = 15.5 + Math.cos(ang) * 4.5;
+          const mz = 21.0 + Math.sin(ang) * 3.5;
+          if (!arena.isWalkableCollision(mx, p.pos.y, p.pos.z)) p.pos.x = damp(p.pos.x, mx, 6, dt);
+          if (!arena.isWalkableCollision(p.pos.x, p.pos.y, mz)) p.pos.z = damp(p.pos.z, mz, 6, dt);
+          p.yaw = dampAngle(p.yaw, Math.atan2(-Math.sin(ang), Math.cos(ang)), 7.5, dt);
           walking = 1;
+        } else {
+          p.yaw = dampAngle(p.yaw, Math.atan2(pos.x - p.pos.x, pos.z - p.pos.z), 4.0, dt);
         }
+        p.pos.y = damp(p.pos.y, arena.getFloorHeight(p.pos.x, p.pos.y + 0.3, p.pos.z), 14, dt);
         p.rig.root.position.copy(p.pos);
+        p.rig.root.rotation.y = p.yaw;
         p.rig.updatePose({ elapsed: elapsed * (p.boostTimer > 0 ? 1.8 : 1), walking });
       });
 
-      // Animate Cows (follow Wheat in Slot 1!)
+      // Smoothly animate Cows (wall-safe Wheat following!)
       cows.forEach((c) => {
         let walking = 0;
         if (slotRef.current === 1 && c.pos.distanceTo(pos) > 2.6 && c.pos.distanceTo(pos) < 12) {
           const toP = pos.clone().sub(c.pos).setY(0).normalize();
-          c.pos.x += toP.x * 2.3 * dt;
-          c.pos.z += toP.z * 2.3 * dt;
-          c.rig.root.lookAt(pos.x, 2.0, pos.z);
+          const mx = c.pos.x + toP.x * 2.3 * dt;
+          const mz = c.pos.z + toP.z * 2.3 * dt;
+          if (!arena.isWalkableCollision(mx, c.pos.y, c.pos.z)) c.pos.x = mx;
+          if (!arena.isWalkableCollision(c.pos.x, c.pos.y, mz)) c.pos.z = mz;
           walking = 1;
-        } else {
-          c.rig.root.lookAt(pos.x, 2.0, pos.z);
         }
+        c.pos.y = damp(c.pos.y, arena.getFloorHeight(c.pos.x, c.pos.y + 0.3, c.pos.z), 14, dt);
+        c.yaw = dampAngle(c.yaw, Math.atan2(pos.x - c.pos.x, pos.z - c.pos.z), 5.0, dt);
         c.rig.root.position.copy(c.pos);
+        c.rig.root.rotation.y = c.yaw;
         c.rig.updatePose({ elapsed, walking });
       });
 
-      // Animate Cats (gravity for Drop Test + zero fall damage!)
+      // Smoothly animate Cats (gravity for Drop Test + zero fall damage!)
       cats.forEach((c) => {
-        if (c.pos.y > 2.0 || c.vy !== 0) {
+        const floorY = arena.getFloorHeight(c.pos.x, c.pos.y + 0.3, c.pos.z);
+        if (c.pos.y > floorY || c.vy !== 0) {
           c.vy -= 18 * dt;
           c.pos.y += c.vy * dt;
-          if (c.pos.y <= 2.0) {
-            c.pos.y = 2.0;
+          if (c.pos.y <= floorY) {
+            c.pos.y = floorY;
             c.vy = 0;
             particles.burst(c.pos.clone().add(new THREE.Vector3(0, 0.2, 0)), 0xfef3c7, 8, 2.5);
           }
         }
+        c.yaw = dampAngle(c.yaw, Math.atan2(pos.x - c.pos.x, pos.z - c.pos.z), 6.0, dt);
         c.rig.root.position.copy(c.pos);
-        c.rig.root.lookAt(pos.x, c.pos.y, pos.z);
+        c.rig.root.rotation.y = c.yaw;
         c.rig.updatePose({ elapsed, walking: c.sitting ? 0 : 0.4, sitting: c.sitting });
       });
 
-      // Animate Wolves (chase Skeletons!)
+      // Smoothly animate Wolves (wall-safe chase of Skeletons!)
       wolves.forEach((w) => {
         let walking = 0;
         if (!w.sitting && guestHostile && guestHostile.type === 'skeleton') {
           const toS = guestHostile.pos.clone().sub(w.pos).setY(0);
           if (toS.length() > 1.8) {
             toS.normalize();
-            w.pos.x += toS.x * 4.6 * dt;
-            w.pos.z += toS.z * 4.6 * dt;
+            const mx = w.pos.x + toS.x * 4.6 * dt;
+            const mz = w.pos.z + toS.z * 4.6 * dt;
+            if (!arena.isWalkableCollision(mx, w.pos.y, w.pos.z)) w.pos.x = mx;
+            if (!arena.isWalkableCollision(w.pos.x, w.pos.y, mz)) w.pos.z = mz;
             walking = 1;
           }
-          w.rig.root.lookAt(guestHostile.pos.x, 2.0, guestHostile.pos.z);
+          w.yaw = dampAngle(w.yaw, Math.atan2(guestHostile.pos.x - w.pos.x, guestHostile.pos.z - w.pos.z), 8.5, dt);
         } else {
-          w.rig.root.lookAt(pos.x, 2.0, pos.z);
+          w.yaw = dampAngle(w.yaw, Math.atan2(pos.x - w.pos.x, pos.z - w.pos.z), 5.5, dt);
         }
+        w.pos.y = damp(w.pos.y, arena.getFloorHeight(w.pos.x, w.pos.y + 0.3, w.pos.z), 14, dt);
         w.rig.root.position.copy(w.pos);
+        w.rig.root.rotation.y = w.yaw;
         w.rig.updatePose({ elapsed, walking, sitting: w.sitting, healthRatio: w.hp / w.maxHp });
       });
 
-      // Animate guest hostile (Zombie launched by Golem / Creeper fleeing Cats / Skeleton fleeing Wolves)
+      // Smoothly animate guest hostile (Zombie launched by Golem / Creeper fleeing Cats / Skeleton fleeing Wolves)
       if (guestHostile) {
         if (guestHostile.launched) {
           guestHostile.pos.addScaledVector(guestHostile.vel, dt);
@@ -854,8 +851,10 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
           const mz = guestHostile.pos.z + away.z * 4.8 * dt;
           if (!arena.isWalkableCollision(mx, guestHostile.pos.y, guestHostile.pos.z)) guestHostile.pos.x = mx;
           if (!arena.isWalkableCollision(guestHostile.pos.x, guestHostile.pos.y, mz)) guestHostile.pos.z = mz;
+          guestHostile.pos.y = damp(guestHostile.pos.y, arena.getFloorHeight(guestHostile.pos.x, guestHostile.pos.y + 0.3, guestHostile.pos.z), 14, dt);
+          guestHostile.yaw = dampAngle(guestHostile.yaw, Math.atan2(away.x, away.z), 8.0, dt);
           guestHostile.root.position.copy(guestHostile.pos);
-          guestHostile.root.lookAt(guestHostile.pos.x + away.x * 2, 2.0, guestHostile.pos.z + away.z * 2);
+          guestHostile.root.rotation.y = guestHostile.yaw;
           guestHostile.update(elapsed);
         } else if (guestHostile.type === 'skeleton' && wolves.length > 0) {
           const away = guestHostile.pos.clone().sub(wolves[0].pos).setY(0).normalize();
@@ -863,18 +862,22 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
           const mz = guestHostile.pos.z + away.z * 4.3 * dt;
           if (!arena.isWalkableCollision(mx, guestHostile.pos.y, guestHostile.pos.z)) guestHostile.pos.x = mx;
           if (!arena.isWalkableCollision(guestHostile.pos.x, guestHostile.pos.y, mz)) guestHostile.pos.z = mz;
+          guestHostile.pos.y = damp(guestHostile.pos.y, arena.getFloorHeight(guestHostile.pos.x, guestHostile.pos.y + 0.3, guestHostile.pos.z), 14, dt);
+          guestHostile.yaw = dampAngle(guestHostile.yaw, Math.atan2(away.x, away.z), 8.0, dt);
           guestHostile.root.position.copy(guestHostile.pos);
-          guestHostile.root.lookAt(guestHostile.pos.x + away.x * 2, 2.0, guestHostile.pos.z + away.z * 2);
+          guestHostile.root.rotation.y = guestHostile.yaw;
           guestHostile.update(elapsed);
         } else {
+          guestHostile.pos.y = damp(guestHostile.pos.y, arena.getFloorHeight(guestHostile.pos.x, guestHostile.pos.y + 0.3, guestHostile.pos.z), 14, dt);
+          guestHostile.root.position.copy(guestHostile.pos);
           guestHostile.update(elapsed);
         }
       }
 
       camera.position.set(pos.x, pos.y + 1.65, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
       renderer.render(scene, camera);
     };
 
@@ -883,14 +886,8 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
+      look.dispose();
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
   }, [mobId, runKey, unlockFact]);
@@ -898,30 +895,42 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <span
-              className="px-2 py-0.5 bg-[#121922] border font-pixel-ui text-[11px]"
+              className="px-2 py-0.5 bg-[#121922] border font-pixel-ui text-[10px] shrink-0"
               style={{ borderColor: meta.accent, color: meta.accent }}
             >
               {meta.badge}
             </span>
-            <span className="text-sm sm:text-base text-[#e0f2dc]">{log}</span>
+            <span className="text-xs sm:text-sm text-[#e0f2dc] truncate" title={log}>
+              {log}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <Link to={`/mob/${mobId}/pov`} className="mc-btn mc-btn-green px-2.5 py-1 text-xs">
-              <Eye className="w-3.5 h-3.5" /> POV
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <Link to={`/mob/${mobId}/pov`} className="mc-btn mc-btn-green px-2 py-1 text-xs">
+              <Eye className="w-3.5 h-3.5" /> <span className="hidden sm:inline">POV</span>
             </Link>
-            <Link to={`/mob/${mobId}`} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
-              <BookOpen className="w-3.5 h-3.5" /> Book
+            <Link to={`/mob/${mobId}`} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
+              <BookOpen className="w-3.5 h-3.5" />
             </Link>
-            <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
+            <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        <div className="relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
           {statPill && (
@@ -955,6 +964,15 @@ export function FriendlyMeetPage({ mobId }: { mobId: FriendlyMobId }) {
               );
             })}
           </div>
+
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {status === 'ready' && (
             <div className="absolute inset-0 z-20 bg-[#06070f]/84 backdrop-blur-[3px] flex items-center justify-center p-4">

@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import * as THREE from 'three';
-import { Swords, Shield, Bone, Sun, Apple, Play, RotateCcw, RefreshCw, Eye } from 'lucide-react';
+import { Swords, Shield, Bone, Sun, Apple, Play, RotateCcw, RefreshCw, Eye, Maximize2, Minimize2 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { VillageArena } from '../game/world/villageArena';
 import { createBiomeArena, ArenaBiome } from '../game/world/biomeArenas';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createSkeletonRig, SkeletonVariant } from '../game/models/skeletonRig';
+import { createWolfRig } from '../game/models/friendlyRigs';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
 import { soundEngine } from '../game/audio/soundEngine';
 import { useGameStore } from '../store/gameStore';
@@ -25,6 +29,7 @@ const SKELETON_HOTBAR = [
 
 export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVariant }) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
 
@@ -48,7 +53,6 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
   const dayRef = useRef(false);
   const sensesRef = useRef(false);
   const blockingRef = useRef(false);
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{ useItem: () => void; lockPointer: () => void }>({
     useItem: () => {},
     lockPointer: () => {},
@@ -160,26 +164,13 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
     camera.add(handGroup);
     scene.add(camera);
 
-    // Blocky 3D Wolf Ally Rig (summoned with Slot 3 Bone -> makes Skeletons FLEE!)
-    const wolfGroup = new THREE.Group();
-    const wolfFur = new THREE.MeshLambertMaterial({ color: 0xdbe2ea });
-    const wolfDark = new THREE.MeshLambertMaterial({ color: 0x3b4252 });
-    const wolfCollar = new THREE.MeshLambertMaterial({ color: 0xef4444 });
-    const wBody = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.4, 0.78), wolfFur);
-    wBody.position.y = 0.45;
-    const wHead = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.36), wolfFur);
-    wHead.position.set(0, 0.56, 0.46);
-    const wSnout = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.18), wolfDark);
-    wSnout.position.set(0, 0.48, 0.68);
-    const wNeck = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.14), wolfCollar);
-    wNeck.position.set(0, 0.5, 0.3);
-    const wTail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.42), wolfFur);
-    wTail.position.set(0, 0.58, -0.48);
-    wTail.rotation.x = 0.45;
-    wolfGroup.add(wBody, wHead, wSnout, wNeck, wTail);
-    wolfGroup.visible = false;
-    scene.add(wolfGroup);
+    // Authentic 3D Wolf Ally Rig (summoned with Slot 3 Bone -> makes Skeletons FLEE!)
+    const wolfRig = createWolfRig(1.0);
+    wolfRig.setTamed(true);
+    wolfRig.root.visible = false;
+    scene.add(wolfRig.root);
     const wolfPos = new THREE.Vector3(15.5, 2.0, 17.0);
+    let wolfYaw = 0;
     let wolfTimer = 0;
 
     // 3 Strafing AI Skeleton Archers!
@@ -187,6 +178,7 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
       rig: ReturnType<typeof createSkeletonRig>;
       pos: THREE.Vector3;
       vel: THREE.Vector3;
+      yaw: number;
       hp: number;
       hurtTimer: number;
       shootCd: number;
@@ -209,6 +201,7 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
         rig,
         pos: sp.clone(),
         vel: new THREE.Vector3(),
+        yaw: 0,
         hp: 20,
         hurtTimer: 0,
         shootCd: 1.5 + i * 0.7,
@@ -220,7 +213,6 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
       };
     });
 
-    // Enemy & Deflected Arrows!
     interface LiveArrow {
       mesh: THREE.Mesh;
       pos: THREE.Vector3;
@@ -236,13 +228,10 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
     const pos = arena.playerStart.clone();
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = 0;
-    let targetPitch = -0.04;
-    let smoothYaw = 0;
-    let smoothPitch = -0.04;
     let curHp = 20;
     let swingAnim = 0;
     let dayBlend = 0;
+    let wasInWater = false;
 
     const useItem = () => {
       if (statusRef.current !== 'playing') return;
@@ -281,13 +270,12 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
         soundEngine.playShieldBlock();
         setLog(blockingRef.current ? '🛡️ SHIELD RAISED! Incoming arrows will bounce right back!' : 'Shield lowered.');
       } else if (slot === 3) {
-        // Summon Wolf Ally!
         wolfPos.set(pos.x, 2.0, pos.z + 1.4);
-        wolfGroup.position.copy(wolfPos);
-        wolfGroup.visible = true;
+        wolfRig.root.position.copy(wolfPos);
+        wolfRig.root.visible = true;
         wolfTimer = 14;
         setWolfActive(true);
-        soundEngine.playCureChime();
+        soundEngine.playWolfBark();
         particles.burst(wolfPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 0xf8fafc, 16, 4.0);
         unlockFact('skeleton-wolves');
         unlockAchievement('good-boy', 'Bone Hunter', 'Summoned a Wolf to scare away Skeletons!');
@@ -312,71 +300,52 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
       }
     };
 
-    apiRef.current = {
-      useItem,
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // fallback
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: 0,
+      initialPitch: -0.04,
+      isPlaying: () => statusRef.current === 'playing',
+      onLeftClick: () => {
+        if (slotRef.current === 2) {
+          blockingRef.current = true;
+          setIsBlocking(true);
+          soundEngine.playShieldBlock();
+        } else {
+          useItem();
         }
       },
-    };
-
-    let isDragging = false;
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (e.button === 2) {
+      onLeftRelease: () => {
+        if (slotRef.current === 2 && blockingRef.current) {
+          blockingRef.current = false;
+          setIsBlocking(false);
+        }
+      },
+      onRightClick: () => {
         const res = arena.toggleNearestDoor(pos, 4.4);
         if (res === 'opened' || res === 'closed') {
           soundEngine.playDoorToggle(res === 'opened');
           setLog(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
         }
-        return;
-      }
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) {
-          if (slotRef.current === 2) {
-            blockingRef.current = true;
-            setIsBlocking(true);
-            soundEngine.playShieldBlock();
-          } else {
-            useItem();
-          }
-        }
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
+      },
+      onKeyDown: (e) => {
+        if (e.code === 'Digit1') setSelectedSlot(1);
+        if (e.code === 'Digit2') setSelectedSlot(2);
+        if (e.code === 'Digit3') setSelectedSlot(3);
+        if (e.code === 'Digit4') setSelectedSlot(4);
+        if (e.code === 'Digit5') setSelectedSlot(5);
+        if (e.code === 'KeyE') useItem();
+        if (e.code === 'KeyV') setSensesOn((s) => !s);
+      },
+      onWheel: (e) => {
+        setSelectedSlot((prev) => (e.deltaY > 0 ? (prev % 5) + 1 : ((prev + 3) % 5) + 1));
+      },
+    });
+
+    apiRef.current = {
+      useItem,
+      lockPointer: look.lockPointer,
     };
-    const onMouseUp = () => {
-      isDragging = false;
-      if (slotRef.current === 2 && blockingRef.current) {
-        blockingRef.current = false;
-        setIsBlocking(false);
-      }
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0025;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0022, -1.15, 1.15);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'Digit1') setSelectedSlot(1);
-      if (e.code === 'Digit2') setSelectedSlot(2);
-      if (e.code === 'Digit3') setSelectedSlot(3);
-      if (e.code === 'Digit4') setSelectedSlot(4);
-      if (e.code === 'Digit5') setSelectedSlot(5);
-      if (e.code === 'KeyE') useItem();
-      if (e.code === 'KeyV') setSensesOn((s) => !s);
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
+
     const onResize = () => {
       if (!container) return;
       const nw = container.clientWidth || 920;
@@ -385,15 +354,6 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
     };
-
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    let wasInWater = false;
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -404,6 +364,7 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
+      look.update(dt);
       dayBlend += ((dayRef.current ? 1 : 0) - dayBlend) * Math.min(1, dt * 3.5);
       const sky = nightCol.clone().lerp(dayCol, dayBlend);
       scene.background = sky;
@@ -414,22 +375,19 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
       particles.update(dt);
 
       if (statusRef.current === 'playing') {
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
-
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) wish.add(right);
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) wish.sub(right);
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) wish.add(right);
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) wish.sub(right);
 
         const speed = blockingRef.current ? 3.2 : 5.6;
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(speed);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * 14);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * 14);
+          vel.x = damp(vel.x, wish.x, 14, dt);
+          vel.z = damp(vel.z, wish.z, 14, dt);
         } else {
           vel.x *= Math.exp(-12 * dt);
           vel.z *= Math.exp(-12 * dt);
@@ -437,15 +395,17 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
 
         const nx = pos.x + vel.x * dt;
         if (!arena.isWalkableCollision(nx, pos.y, pos.z)) pos.x = nx;
+        else vel.x = 0;
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
+        else vel.z = 0;
 
         const phys = stepPlayerVerticalPhysics(
           arena,
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
           7.9
@@ -453,27 +413,35 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
         onGround = phys.onGround;
         wasInWater = phys.inWater;
 
-        // Update Wolf Ally (chases nearest Skeleton!)
+        // Smoothly update authentic 3D Wolf Ally!
         if (wolfTimer > 0) {
           wolfTimer -= dt;
           if (wolfTimer <= 0) {
-            wolfGroup.visible = false;
+            wolfRig.root.visible = false;
             setWolfActive(false);
           } else {
             const prey = skeletons.find((s) => s.alive);
+            let wolfWalk = 0;
             if (prey) {
               const d = prey.pos.clone().sub(wolfPos).setY(0);
               if (d.length() > 1.3) {
+                wolfWalk = 1;
                 d.normalize();
-                wolfPos.addScaledVector(d, dt * 4.4);
-                wolfGroup.lookAt(prey.pos.x, 2.0, prey.pos.z);
+                const wx = wolfPos.x + d.x * 4.4 * dt;
+                const wz = wolfPos.z + d.z * 4.4 * dt;
+                if (!arena.isWalkableCollision(wx, wolfPos.y, wolfPos.z)) wolfPos.x = wx;
+                if (!arena.isWalkableCollision(wolfPos.x, wolfPos.y, wz)) wolfPos.z = wz;
+                wolfYaw = dampAngle(wolfYaw, Math.atan2(d.x, d.z), 8.5, dt);
               }
             }
-            wolfGroup.position.set(wolfPos.x, 2.0 + Math.abs(Math.sin(elapsed * 12)) * 0.12, wolfPos.z);
+            wolfPos.y = damp(wolfPos.y, arena.getFloorHeight(wolfPos.x, wolfPos.y, wolfPos.z), 12, dt);
+            wolfRig.root.position.copy(wolfPos);
+            wolfRig.root.rotation.y = wolfYaw;
+            wolfRig.updatePose({ elapsed, walking: wolfWalk, healthRatio: 1 });
           }
         }
 
-        // Update Strafing Skeleton AI
+        // Update Strafing Skeleton AI with silky damped turning!
         for (const s of skeletons) {
           s.rig.setSensesVisible(sensesRef.current);
           if (!s.alive) {
@@ -529,12 +497,10 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
           const moveDir = new THREE.Vector3();
 
           if (scaredByWolf) {
-            // FLEE from Wolf!
             moveDir.copy(s.pos).sub(wolfPos).setY(0).normalize();
           } else if (burning) {
             moveDir.set(22.5, 0, 18.5).sub(s.pos).setY(0).normalize();
           } else {
-            // Authentic Skeleton Archer AI: strafe sideways + backpedal if player < 5 blocks!
             const fwd = toPlayer.clone().normalize();
             const side = new THREE.Vector3(-fwd.z, 0, fwd.x).multiplyScalar(s.strafeDir);
             if (dist < 5.0) moveDir.sub(fwd).addScaledVector(side, 0.7).normalize();
@@ -549,15 +515,17 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
           else s.strafeDir *= -1;
           if (!arena.isWalkableCollision(s.pos.x, s.pos.y, mz)) s.pos.z = mz;
 
+          s.pos.y = damp(s.pos.y, arena.getFloorHeight(s.pos.x, s.pos.y, s.pos.z), 12, dt);
           s.rig.root.position.copy(s.pos);
           if (scaredByWolf) {
-            s.rig.root.lookAt(s.pos.x + moveDir.x * 2, 2.0, s.pos.z + moveDir.z * 2);
+            s.yaw = dampAngle(s.yaw, Math.atan2(moveDir.x, moveDir.z), 8.0, dt);
+            s.rig.root.rotation.y = s.yaw;
             s.rig.updatePose({ elapsed: elapsed * 1.4, aiming: 0.1, walking: 1.0 });
           } else {
-            s.rig.root.lookAt(pos.x, 2.0, pos.z);
+            s.yaw = dampAngle(s.yaw, Math.atan2(pos.x - s.pos.x, pos.z - s.pos.z), 7.5, dt);
+            s.rig.root.rotation.y = s.yaw;
             s.rig.updatePose({ elapsed, aiming: 0.95, walking: 0.8 });
 
-            // Fire arcing 3D arrow!
             s.shootCd -= dt;
             if (s.shootCd <= 0 && dist < 17) {
               s.shootCd = 2.4 + Math.random() * 1.1;
@@ -585,7 +553,6 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
 
           if (!a.reflected && a.pos.distanceTo(pos.clone().add(new THREE.Vector3(0, 1.25, 0))) < 1.15) {
             if (blockingRef.current) {
-              // SHIELD DEFLECT! Ricochet right back at Skeletons!
               a.reflected = true;
               a.mesh.material = arrowMatReflected;
               a.vel.negate().multiplyScalar(1.35);
@@ -637,13 +604,12 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
 
       camera.position.set(pos.x, pos.y + 1.65, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
 
-      // Raise shield into center-left blocking stance when blocking!
-      shieldMesh.position.x += ((blockingRef.current ? -0.14 : -0.42) - shieldMesh.position.x) * Math.min(1, dt * 14);
-      shieldMesh.position.y += ((blockingRef.current ? -0.14 : -0.3) - shieldMesh.position.y) * Math.min(1, dt * 14);
-      shieldMesh.rotation.y += ((blockingRef.current ? 0.05 : 0.32) - shieldMesh.rotation.y) * Math.min(1, dt * 14);
+      shieldMesh.position.x = damp(shieldMesh.position.x, blockingRef.current ? -0.14 : -0.42, 14, dt);
+      shieldMesh.position.y = damp(shieldMesh.position.y, blockingRef.current ? -0.14 : -0.3, 14, dt);
+      shieldMesh.rotation.y = damp(shieldMesh.rotation.y, blockingRef.current ? 0.05 : 0.32, 14, dt);
 
       swingAnim = Math.max(0, swingAnim - dt * 5.5);
       swordMesh.rotation.x = -0.3 - Math.sin(swingAnim * Math.PI) * 1.1;
@@ -655,43 +621,49 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
 
     return () => {
       cancelAnimationFrame(rafId);
+      look.dispose();
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
-  }, [runKey, unlockAchievement, unlockFact]);
+  }, [runKey, unlockAchievement, unlockFact, variant]);
 
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#1a2b42] border border-[#93c5fd] font-pixel-ui text-[11px] text-[#dbeafe] uppercase">
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="px-2 py-0.5 bg-[#1a2b42] border border-[#93c5fd] font-pixel-ui text-[10px] text-[#dbeafe] uppercase shrink-0">
               MEET {variant === 'normal' ? 'SKELETON' : variant === 'wither' ? 'WITHER SKELETON' : variant}
             </span>
-            <span className="text-sm sm:text-base text-[#e2ecf8]">{log}</span>
+            <span className="text-xs sm:text-sm text-[#e2ecf8] truncate" title={log}>
+              {log}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
             <button
               onClick={() => setSensesOn((s) => !s)}
-              className={`mc-btn px-2.5 py-1 text-xs ${sensesOn ? 'mc-btn-green' : 'mc-btn-stone'}`}
+              className={`mc-btn px-2 py-1 text-xs ${sensesOn ? 'mc-btn-green' : 'mc-btn-stone'}`}
             >
-              <Eye className="w-3.5 h-3.5" /> Senses (V)
+              <Eye className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Senses (V)</span>
             </button>
-            <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
+            <button onClick={restartMeet} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        <div className="relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
           {hurtFlash && (
@@ -757,6 +729,15 @@ export function SkeletonMeetPage({ variant = 'normal' }: { variant?: SkeletonVar
               );
             })}
           </div>
+
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {status !== 'playing' && (
             <div className="absolute inset-0 z-20 bg-[#06070f]/84 backdrop-blur-[3px] flex items-center justify-center p-4">

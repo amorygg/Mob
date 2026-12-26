@@ -50,13 +50,15 @@ function attachCollisionHelpers(
   const isInWater = (x: number, y: number, z: number): boolean => {
     const gx = Math.floor(x);
     const gz = Math.floor(z);
-    const gy = Math.floor(y + 0.15);
-    const b1 = grid.get(gx, gy, gz);
-    const b2 = grid.get(gx, 1, gz);
+    const bFeet = grid.get(gx, Math.floor(y + 0.15), gz);
+    const bBody = grid.get(gx, Math.floor(y + 0.75), gz);
+    const b1 = grid.get(gx, 1, gz);
     return (
-      b1 === 'water' ||
-      b1 === 'swampWater' ||
-      (y < 2.05 && (b2 === 'water' || b2 === 'swampWater'))
+      bFeet === 'water' ||
+      bFeet === 'swampWater' ||
+      bBody === 'water' ||
+      bBody === 'swampWater' ||
+      (y < 2.05 && (b1 === 'water' || b1 === 'swampWater'))
     );
   };
 
@@ -78,12 +80,37 @@ function attachCollisionHelpers(
     if (!best) return 'none';
     if (best.isIron) return 'iron_locked';
     best.open = !best.open;
-    best.mesh.rotation.y = best.open ? Math.PI * 0.48 : 0;
-    best.mesh.position.set(
-      best.open ? best.x + 0.12 : best.x + 0.5,
-      best.y + 1.0,
-      best.open ? best.z + 0.92 : best.z + 0.5
-    );
+
+    const axis = best.axis ?? 'z';
+    if (axis === 'x') {
+      best.mesh.rotation.y = best.open ? -Math.PI * 0.48 : 0;
+      best.mesh.position.set(
+        best.open ? best.x + 0.92 : best.x + 0.5,
+        best.y + 1.0,
+        best.open ? best.z + 0.12 : best.z + 0.5
+      );
+    } else {
+      best.mesh.rotation.y = best.open ? Math.PI * 0.48 : 0;
+      best.mesh.position.set(
+        best.open ? best.x + 0.12 : best.x + 0.5,
+        best.y + 1.0,
+        best.open ? best.z + 0.92 : best.z + 0.5
+      );
+    }
+
+    // Safely nudge player out of door cell when closing so closing a door NEVER traps or launches player!
+    if (!best.open) {
+      const dx = pos.x - (best.x + 0.5);
+      const dz = pos.z - (best.z + 0.5);
+      if (Math.abs(dx) < 0.72 && Math.abs(dz) < 0.72) {
+        if (axis === 'z') {
+          pos.z = best.z + 0.5 + (dz >= 0 ? 0.82 : -0.82);
+        } else {
+          pos.x = best.x + 0.5 + (dx >= 0 ? 0.82 : -0.82);
+        }
+      }
+    }
+
     return best.open ? 'opened' : 'closed';
   };
 
@@ -97,13 +124,29 @@ function attachCollisionHelpers(
     return false;
   };
 
-  const isWalkableCollision = (x: number, y: number, z: number, radius = 0.3): boolean => {
+  // Smooth horizontal body collision + HARD WORLD BORDER (cannot leave map at any height!)
+  const isWalkableCollision = (
+    x: number,
+    y: number,
+    z: number,
+    radius = 0.24,
+    entityHeight = 1.72
+  ): boolean => {
+    if (
+      x - radius < 1.02 ||
+      x + radius > size - 1.02 ||
+      z - radius < 1.02 ||
+      z + radius > size - 1.02
+    ) {
+      return true;
+    }
+
     const minX = Math.floor(x - radius);
     const maxX = Math.floor(x + radius);
     const minZ = Math.floor(z - radius);
     const maxZ = Math.floor(z + radius);
     const minY = Math.floor(y + 0.12);
-    const maxY = Math.floor(y + 1.72);
+    const maxY = Math.floor(y + Math.min(entityHeight, 1.82));
 
     for (let by = minY; by <= maxY; by++) {
       for (let bz = minZ; bz <= maxZ; bz++) {
@@ -115,25 +158,56 @@ function attachCollisionHelpers(
     return false;
   };
 
-  const getFloorHeight = (x: number, currentY: number, z: number, radius = 0.28): number => {
+  // Fixed voxel floor height: only blocks strictly below currentY (by + 1 <= currentY + 0.06)
+  // AND with open headroom above count as floors — eliminates the doorway wall-elevator roof bug!
+  const getFloorHeight = (x: number, currentY: number, z: number, radius = 0.22): number => {
     const minX = Math.floor(x - radius);
     const maxX = Math.floor(x + radius);
     const minZ = Math.floor(z - radius);
     const maxZ = Math.floor(z + radius);
     let highest = 1.0;
 
-    const maxCheckY = Math.min(height - 1, Math.floor(currentY + 0.08));
+    const maxFloorBlockY = Math.min(height - 1, Math.floor(currentY + 0.06) - 1);
     for (let bz = minZ; bz <= maxZ; bz++) {
       for (let bx = minX; bx <= maxX; bx++) {
-        for (let by = maxCheckY; by >= 0; by--) {
+        for (let by = maxFloorBlockY; by >= 0; by--) {
           if (isBlockedCell(bx, by, bz)) {
-            highest = Math.max(highest, by + 1);
+            if (!isBlockedCell(bx, by + 1, bz)) {
+              highest = Math.max(highest, by + 1);
+            }
             break;
           }
         }
       }
     }
     return highest;
+  };
+
+  const getCeilingHeight = (
+    x: number,
+    currentY: number,
+    z: number,
+    entityHeight = 1.72,
+    radius = 0.22
+  ): number => {
+    const minX = Math.floor(x - radius);
+    const maxX = Math.floor(x + radius);
+    const minZ = Math.floor(z - radius);
+    const maxZ = Math.floor(z + radius);
+    const startY = Math.max(0, Math.floor(currentY + Math.min(entityHeight, 1.82)));
+    let lowest = Infinity;
+
+    for (let bz = minZ; bz <= maxZ; bz++) {
+      for (let bx = minX; bx <= maxX; bx++) {
+        for (let by = startY; by < height; by++) {
+          if (isBlockedCell(bx, by, bz)) {
+            lowest = Math.min(lowest, by);
+            break;
+          }
+        }
+      }
+    }
+    return lowest;
   };
 
   return {
@@ -145,13 +219,14 @@ function attachCollisionHelpers(
     decorGroup,
     updateDecor,
     villagerSpawn: new THREE.Vector3(15.5, 2.0, 6.8),
-    zombieStart: new THREE.Vector3(8.6, 2.0, 26.4),
-    playerStart: new THREE.Vector3(15.5, 2.0, 15.5),
+    zombieStart: new THREE.Vector3(8.6, biome === 'ocean' ? 3.2 : 2.0, 26.4),
+    playerStart: new THREE.Vector3(15.5, biome === 'ocean' ? 3.2 : 2.0, biome === 'ocean' ? 18.5 : 15.5),
     isShadedAt,
     isInWater,
     toggleNearestDoor,
     isWalkableCollision,
     getFloorHeight,
+    getCeilingHeight,
   };
 }
 
@@ -186,7 +261,7 @@ function addWoodenDoor(
       : new THREE.BoxGeometry(0.18, 2.0, 1.0);
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex.doorWood }));
   mesh.position.set(x + 0.5, y + 1.0, z + 0.5);
-  doors.push({ x, y, z, hp: 4, maxHp: 4, broken: false, isIron: false, mesh });
+  doors.push({ x, y, z, hp: 4, maxHp: 4, broken: false, isIron: false, axis: facingAxis, mesh });
 }
 
 function buildStandardDoors(tex: ReturnType<typeof getVoxelTextures>): DoorState[] {
@@ -203,8 +278,8 @@ function buildStandardDoors(tex: ReturnType<typeof getVoxelTextures>): DoorState
   ironDoorMesh.position.set(19.5, 3.0, 7.5);
 
   return [
-    { x: 15, y: 2, z: 10, hp: 4, maxHp: 4, broken: false, isIron: false, mesh: woodDoorMesh },
-    { x: 19, y: 2, z: 7, hp: 999, maxHp: 999, broken: false, isIron: true, mesh: ironDoorMesh },
+    { x: 15, y: 2, z: 10, hp: 4, maxHp: 4, broken: false, isIron: false, axis: 'z', mesh: woodDoorMesh },
+    { x: 19, y: 2, z: 7, hp: 999, maxHp: 999, broken: false, isIron: true, axis: 'x', mesh: ironDoorMesh },
   ];
 }
 
@@ -349,9 +424,43 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
   const grid = createVoxelGrid(size, height, size);
   const tex = getVoxelTextures();
   const decorGroup = new THREE.Group();
-  const crystals: THREE.Mesh[] = [];
+  const crystals: { mesh: THREE.Mesh; baseY: number }[] = [];
   let doors: DoorState[] = [];
-  let torchMounts: TorchMount[] = [];
+  const torchMounts: TorchMount[] = [];
+
+  /**
+   * Mathematically verified torch placer: ONLY mounts a torch if the target backing voxel (wx,wy,wz)
+   * is a solid opaque block AND the adjacent air cell on `face` is open air (never inside a window or door!).
+   * Uses exact right-handed tilt signs so the wooden base always embeds cleanly into the solid wall/floor.
+   */
+  const mountTorch = (
+    wx: number,
+    wy: number,
+    wz: number,
+    face: 'south' | 'north' | 'west' | 'east' | 'top'
+  ) => {
+    if (!grid.isOpaque(wx, wy, wz)) return;
+    const dx = face === 'east' ? 1 : face === 'west' ? -1 : 0;
+    const dy = face === 'top' ? 1 : 0;
+    const dz = face === 'south' ? 1 : face === 'north' ? -1 : 0;
+    const ax = wx + dx;
+    const ay = wy + dy;
+    const az = wz + dz;
+    if (grid.get(ax, ay, az) !== 'air') return;
+    if (doors.some((d) => d.x === ax && d.z === az && (ay === d.y || ay === d.y + 1))) return;
+
+    if (face === 'south') {
+      torchMounts.push({ pos: new THREE.Vector3(wx + 0.5, wy + 0.6, wz + 1.07), rotX: 0.34, rotZ: 0 });
+    } else if (face === 'north') {
+      torchMounts.push({ pos: new THREE.Vector3(wx + 0.5, wy + 0.6, wz - 0.07), rotX: -0.34, rotZ: 0 });
+    } else if (face === 'west') {
+      torchMounts.push({ pos: new THREE.Vector3(wx - 0.07, wy + 0.6, wz + 0.5), rotX: 0, rotZ: 0.34 });
+    } else if (face === 'east') {
+      torchMounts.push({ pos: new THREE.Vector3(wx + 1.07, wy + 0.6, wz + 0.5), rotX: 0, rotZ: -0.34 });
+    } else {
+      torchMounts.push({ pos: new THREE.Vector3(wx + 0.5, wy + 1.28, wz + 0.5), rotX: 0, rotZ: 0 });
+    }
+  };
 
   if (biome === 'village') {
     // ================= EXPANDED 44x44 PLAINS VILLAGE =================
@@ -439,12 +548,14 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
       grid.set(tx, 8, tz, 'leaves');
     });
 
-    torchMounts = [
-      { pos: new THREE.Vector3(15.5, 3.6, 11.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(35.0, 3.6, 13.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(8.0, 3.6, 31.9), rotX: -0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(35.5, 9.6, 35.5), rotX: 0, rotZ: 0 },
-    ];
+    // Verified solid-wall flanking torches (NEVER inside windows, doors, or air!)
+    mountTorch(14, 3, 10, 'south');
+    mountTorch(16, 3, 10, 'south');
+    mountTorch(32, 3, 12, 'south');
+    mountTorch(37, 3, 12, 'south');
+    mountTorch(5, 3, 32, 'north');
+    mountTorch(10, 3, 32, 'north');
+    mountTorch(35, 8, 35, 'top');
   } else if (biome === 'end') {
     // ================= EXPANDED 44x44 THE END CITADEL =================
     for (let z = 0; z < size; z++) {
@@ -487,11 +598,12 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
         }
       }
       const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), crystalMat);
-      crystal.position.set(px + 0.5, ph + 2.1, pz + 0.5);
+      const crystalBaseY = ph + 2.05;
+      crystal.position.set(px + 0.5, crystalBaseY, pz + 0.5);
       const frame = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), crystalFrameMat);
       crystal.add(frame);
       decorGroup.add(crystal);
-      crystals.push(crystal);
+      crystals.push({ mesh: crystal, baseY: crystalBaseY });
     });
 
     // Enterable End City Purpur Sanctuary House!
@@ -526,10 +638,8 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
       }
     }
 
-    torchMounts = [
-      { pos: new THREE.Vector3(13.5, 4.2, 21.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(18.5, 4.2, 21.1), rotX: 0.34, rotZ: 0 },
-    ];
+    mountTorch(13, 4, 20, 'south');
+    mountTorch(18, 4, 20, 'south');
   } else if (biome === 'nether') {
     // ================= EXPANDED 44x44 NETHER FORTRESS & BASTION =================
     for (let z = 0; z < size; z++) {
@@ -570,11 +680,10 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
     }
     buildWatchtower(grid, 7, 28, 7, 'netherBrick', 'netherrack');
 
-    torchMounts = [
-      { pos: new THREE.Vector3(12.5, 4.0, 19.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(19.5, 4.0, 19.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(26.9, 4.0, 18.5), rotX: 0, rotZ: -0.34 },
-    ];
+    mountTorch(12, 4, 18, 'south');
+    mountTorch(19, 4, 18, 'south');
+    mountTorch(27, 3, 16, 'west');
+    mountTorch(27, 3, 20, 'west');
   } else if (biome === 'desert') {
     // ================= EXPANDED 44x44 DESERT PYRAMID & OASIS =================
     for (let z = 0; z < size; z++) {
@@ -635,10 +744,10 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
       }
     });
 
-    torchMounts = [
-      { pos: new THREE.Vector3(15.5, 3.6, 11.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(26.9, 4.2, 12.5), rotX: 0, rotZ: -0.34 },
-    ];
+    mountTorch(14, 3, 10, 'south');
+    mountTorch(16, 3, 10, 'south');
+    mountTorch(27, 3, 10, 'west');
+    mountTorch(27, 3, 14, 'west');
   } else if (biome === 'snowy') {
     // ================= EXPANDED 44x44 SNOWY PEAKS, IGLOO & ICE SPIKES =================
     for (let z = 0; z < size; z++) {
@@ -705,29 +814,41 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
       grid.set(tx, 7, tz, 'snow');
     });
 
-    torchMounts = [
-      { pos: new THREE.Vector3(15.5, 3.6, 11.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(28.9, 3.6, 12.0), rotX: 0, rotZ: -0.34 },
-    ];
+    mountTorch(14, 3, 10, 'south');
+    mountTorch(16, 3, 10, 'south');
+    mountTorch(29, 3, 9, 'west');
+    mountTorch(29, 3, 13, 'west');
   } else if (biome === 'ocean') {
-    // ================= EXPANDED 44x44 OCEAN MONUMENT & SHIPWRECK =================
+    // ================= EXPANDED 44x44 DEEP UNDERWATER OCEAN MONUMENT & SHIPWRECK =================
+    // Sandy seafloor (y=0) with sunken prismarine monument mosaic & 5-block deep crystal-clear ocean water (y=1..5)!
     for (let z = 0; z < size; z++) {
       for (let x = 0; x < size; x++) {
-        const isPier =
-          (x >= 11 && x <= 21 && z >= 3 && z <= 13) ||
-          (x >= 14 && x <= 17 && z >= 14 && z <= 35) ||
-          (x >= 17 && x <= 33 && z >= 18 && z <= 21);
-        grid.set(x, 0, z, 'sand');
-        grid.set(x, 1, z, isPier ? 'prismarine' : 'water');
+        const isMosaic = (x + z) % 7 === 0 && x > 4 && x < size - 5 && z > 4 && z < size - 5;
+        grid.set(x, 0, z, isMosaic ? 'prismarine' : 'sand');
       }
     }
-    buildPerimeter(grid, size, 'prismarine', 'seaLantern');
+    // Perimeter prismarine & sea-lantern reef walls rising to water surface (y=1..6)
+    for (let i = 0; i < size; i++) {
+      for (let y = 1; y <= 5; y++) {
+        const blk: BlockType = y === 5 && i % 3 === 0 ? 'seaLantern' : 'prismarine';
+        grid.set(i, y, 0, blk);
+        grid.set(i, y, size - 1, blk);
+        grid.set(0, y, i, blk);
+        grid.set(size - 1, y, i, blk);
+      }
+      if (i % 4 === 0) {
+        grid.set(i, 6, 0, 'seaLantern');
+        grid.set(i, 6, size - 1, 'seaLantern');
+        grid.set(0, 6, i, 'seaLantern');
+        grid.set(size - 1, 6, i, 'seaLantern');
+      }
+    }
 
-    // North Prismarine Lighthouse Sanctuary
+    // Sunken North Prismarine Sanctuary (underwater monument room with door!)
     buildSanctuary(grid, 'prismarine', 'seaLantern', 'prismarine', 'prismarine', 'prismarine');
     doors = buildStandardDoors(tex);
 
-    // 2nd Building: East Grand Prismarine Ocean Monument Temple!
+    // 2nd Structure: Sunken East Grand Prismarine Ocean Monument Temple!
     buildEnterableBuilding(grid, doors, tex, {
       x0: 28,
       z0: 14,
@@ -742,7 +863,7 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
       doorWall: 'west',
     });
 
-    // 3rd Structure: South-West Wooden Shipwreck Cabin!
+    // 3rd Structure: Sunken South-West Wooden Shipwreck resting on the ocean seabed!
     buildEnterableBuilding(grid, doors, tex, {
       x0: 4,
       z0: 28,
@@ -757,18 +878,47 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
       doorWall: 'east',
     });
 
-    // Glowing Sea Lantern Ocean Pillars
+    // Glowing Sea Lantern Ocean Monument Pillars & Tall Underwater Kelp Forest!
     [
-      [7, 16],
-      [25, 32],
-      [36, 32],
-    ].forEach(([px, pz]) => {
-      for (let y = 2; y <= 6; y++) grid.set(px, y, pz, y === 6 ? 'seaLantern' : 'prismarine');
+      [7, 16, 6],
+      [23, 25, 6],
+      [25, 34, 7],
+      [36, 32, 6],
+      [15, 29, 5],
+    ].forEach(([px, pz, ph]) => {
+      for (let y = 1; y <= ph; y++) {
+        grid.set(px, y, pz, y === ph || y === 3 ? 'seaLantern' : 'prismarine');
+      }
+    });
+    // Swaying underwater kelp stalks (leaves columns rising cleanly from sandy seabed!)
+    [
+      [6, 10],
+      [9, 20],
+      [12, 34],
+      [20, 15],
+      [21, 36],
+      [33, 9],
+      [38, 27],
+      [26, 20],
+    ].forEach(([kx, kz], idx) => {
+      const kh = 3 + (idx % 3);
+      for (let y = 1; y <= kh; y++) {
+        if (grid.get(kx, y, kz) === 'air') grid.set(kx, y, kz, 'leaves');
+      }
     });
 
-    torchMounts = [
-      { pos: new THREE.Vector3(15.5, 3.6, 11.1), rotX: 0.34, rotZ: 0 },
-    ];
+    // Fill the ENTIRE ocean basin with 5-block deep crystal-clear water (y=1..5) around all ruins!
+    for (let y = 1; y <= 5; y++) {
+      for (let z = 1; z < size - 1; z++) {
+        for (let x = 1; x < size - 1; x++) {
+          if (grid.get(x, y, z) === 'air') {
+            grid.set(x, y, z, 'water');
+          }
+        }
+      }
+    }
+
+    // Zero torches underwater — glowing Sea Lanterns illuminate the deep ocean!
   } else if (biome === 'cave') {
     // ================= EXPANDED 44x44 SUBTERRANEAN CAVERN, LUSH POOL & ANCIENT CITY =================
     for (let z = 0; z < size; z++) {
@@ -850,15 +1000,14 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
       grid.set(7, y, 36, 'purpur');
     }
 
-    torchMounts = [
-      { pos: new THREE.Vector3(13.5, 3.8, 15.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(18.5, 3.8, 15.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(13.5, 3.8, 21.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(18.5, 3.8, 21.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(13.5, 3.8, 27.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(18.5, 3.8, 27.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(19.0, 3.6, 31.9), rotX: -0.34, rotZ: 0 },
-    ];
+    mountTorch(13, 3, 14, 'south');
+    mountTorch(18, 3, 14, 'south');
+    mountTorch(13, 3, 20, 'south');
+    mountTorch(18, 3, 20, 'south');
+    mountTorch(13, 3, 26, 'south');
+    mountTorch(18, 3, 26, 'south');
+    mountTorch(16, 3, 32, 'north');
+    mountTorch(21, 3, 32, 'north');
   } else if (biome === 'trial') {
     // ================= NEW 44x44 TRIAL CHAMBERS COMBAT ARENA =================
     for (let z = 0; z < size; z++) {
@@ -899,10 +1048,10 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
     buildWatchtower(grid, 6, 20, 6, 'prismarine', 'seaLantern');
     buildWatchtower(grid, 18, 30, 6, 'prismarine', 'seaLantern');
 
-    torchMounts = [
-      { pos: new THREE.Vector3(15.5, 3.6, 11.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(28.9, 4.0, 19.5), rotX: 0, rotZ: -0.34 },
-    ];
+    mountTorch(14, 3, 10, 'south');
+    mountTorch(16, 3, 10, 'south');
+    mountTorch(29, 3, 17, 'west');
+    mountTorch(29, 3, 21, 'west');
   } else if (biome === 'forest' || biome === 'jungle') {
     // ================= NEW 44x44 FOREST / JUNGLE BIOME ARENA =================
     const isJungle = biome === 'jungle';
@@ -960,10 +1109,10 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
       }
     });
 
-    torchMounts = [
-      { pos: new THREE.Vector3(15.5, 3.6, 11.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(27.9, 4.0, 11.5), rotX: 0, rotZ: -0.34 },
-    ];
+    mountTorch(14, 3, 10, 'south');
+    mountTorch(16, 3, 10, 'south');
+    mountTorch(28, 3, 9, 'west');
+    mountTorch(28, 3, 13, 'west');
   } else {
     // ================= EXPANDED 44x44 SWAMP BOG, WITCH HUT & MUSHROOM GROVE =================
     for (let z = 0; z < size; z++) {
@@ -1025,18 +1174,17 @@ export function createBiomeArena(biome: ArenaBiome): BiomeArena {
       }
     });
 
-    torchMounts = [
-      { pos: new THREE.Vector3(13.5, 3.6, 21.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(18.5, 3.6, 21.1), rotX: 0.34, rotZ: 0 },
-      { pos: new THREE.Vector3(28.9, 3.6, 10.5), rotX: 0, rotZ: -0.34 },
-    ];
+    mountTorch(13, 3, 20, 'south');
+    mountTorch(18, 3, 20, 'south');
+    mountTorch(29, 3, 8, 'west');
+    mountTorch(29, 3, 12, 'west');
   }
 
   const updateDecor = (elapsed: number) => {
-    crystals.forEach((cr, idx) => {
-      cr.rotation.y = elapsed * 1.6 + idx;
-      cr.rotation.x = Math.sin(elapsed * 2 + idx) * 0.4;
-      cr.position.y += Math.sin(elapsed * 2.5 + idx) * 0.004;
+    crystals.forEach(({ mesh, baseY }, idx) => {
+      mesh.rotation.y = elapsed * 1.6 + idx;
+      mesh.rotation.x = Math.sin(elapsed * 2 + idx) * 0.4;
+      mesh.position.y = baseY + Math.sin(elapsed * 2.5 + idx) * 0.16;
     });
   };
 

@@ -11,14 +11,18 @@ import {
   RotateCcw,
   Compass,
   Waves,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { createBiomeArena } from '../game/world/biomeArenas';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createWikiMobRig } from '../game/models/wikiMobRig';
-import { dampAngle } from '../game/models/smoothMotion';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import { WIKI_MOB_MAP } from '../data/mobs/wikiMobs';
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
 import { soundEngine } from '../game/audio/soundEngine';
@@ -34,6 +38,7 @@ const CAVE_HOTBAR = [
 
 export function CaveArenaPage() {
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const unlockFact = useGameStore((s) => s.unlockFact);
 
   const [status, setStatus] = useState<'ready' | 'playing'>('ready');
@@ -48,7 +53,6 @@ export function CaveArenaPage() {
 
   const statusRef = useRef<'ready' | 'playing'>('ready');
   const slotRef = useRef(2);
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{
     useItem: () => void;
     toggleDoor: () => void;
@@ -140,6 +144,7 @@ export function CaveArenaPage() {
 
     const spiderRig = createWikiMobRig(WIKI_MOB_MAP['cave-spider'].model, 'cave-spider');
     const spiderPos = new THREE.Vector3(19.5, 2.0, 21.5);
+    let spiderYaw = 0;
     spiderRig.root.position.copy(spiderPos);
     scene.add(spiderRig.root);
 
@@ -151,18 +156,32 @@ export function CaveArenaPage() {
       const rig = createWikiMobRig(WIKI_MOB_MAP.axolotl.model, 'axolotl');
       rig.root.position.copy(p);
       scene.add(rig.root);
-      return { rig, base: p, phase: idx * 2.4 };
+      return { rig, base: p, yaw: 0, phase: idx * 2.4 };
     });
+
+    // Expanding 3D cyan Sculk Vibration Rings (visualizes what the blind Warden hears!)
+    const sonarRings: { mesh: THREE.Mesh; life: number; maxLife: number }[] = [];
+    const spawnSonarRing = (origin: THREE.Vector3, color = 0x22d3ee) => {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.25, 0.42, 24),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(origin.x, origin.y + 0.14, origin.z);
+      scene.add(ring);
+      sonarRings.push({ mesh: ring, life: 0, maxLife: 1.1 });
+    };
 
     const pos = new THREE.Vector3(15.5, 2.0, 15.5);
     const vel = new THREE.Vector3();
     let onGround = true;
     let wasInWater = false;
-    let targetYaw = 0;
-    let targetPitch = -0.05;
-    let smoothYaw = 0;
-    let smoothPitch = -0.05;
+    let wasSubmerged = false;
     let lanternBoosted = false;
+    let heartbeatAccum = 0;
+    let playerNoiseTimer = 0;
+    let batYaw = 0;
+    let smoothCrouch = 0;
 
     const handleToggleDoor = () => {
       const res = arena.toggleNearestDoor(pos, 4.5);
@@ -192,19 +211,21 @@ export function CaveArenaPage() {
           unlockFact('wiki-cave-spider-1');
           setLog('⚔️ Knocked back the venomous Cave Spider!');
         } else {
-          setLog('⚔️ Sword slash! Careful — the Warden has 500 HP, distract it with Snowballs (Slot 2) instead!');
+          setLog('⚔️ Sword slash! Careful — the Warden has 500 HP and is BLIND; sneak (C) or toss Snowballs (Slot 2)!');
         }
       } else if (slot === 2) {
         soundEngine.playBowTwang(0.6);
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        distractTarget = pos.clone().addScaledVector(forward, 8.5);
-        distractTarget.x = THREE.MathUtils.clamp(distractTarget.x, 3, 28);
-        distractTarget.z = THREE.MathUtils.clamp(distractTarget.z, 3, 28);
-        distractTarget.y = 2.0;
-        distractTimer = 5.0;
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        distractTarget = pos.clone().addScaledVector(forward, 9.5);
+        distractTarget.x = THREE.MathUtils.clamp(distractTarget.x, 3, arena.size - 3);
+        distractTarget.z = THREE.MathUtils.clamp(distractTarget.z, 3, arena.size - 3);
+        distractTarget.y = arena.getFloorHeight(distractTarget.x, 2.5, distractTarget.z);
+        distractTimer = 5.5;
         particles.burst(distractTarget.clone().add(new THREE.Vector3(0, 0.8, 0)), 0xe0f2fe, 16, 4.2);
+        spawnSonarRing(distractTarget, 0x38bdf8);
+        soundEngine.playWardenHeartbeat(0.75);
         unlockFact('wiki-warden-1');
-        setLog('❄️ SNOWBALL TOSSED! The blind Warden heard the vibration and turned toward it!');
+        setLog('❄️ SNOWBALL TOSSED! The blind Warden heard the Sculk vibration and investigated it!');
       } else if (slot === 3) {
         lanternBoosted = !lanternBoosted;
         lantern.intensity = lanternBoosted ? 3.2 : 1.6;
@@ -220,57 +241,30 @@ export function CaveArenaPage() {
       }
     };
 
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: 0,
+      initialPitch: -0.05,
+      isPlaying: () => statusRef.current === 'playing',
+      onRightClick: handleToggleDoor,
+      onLeftClick: useItem,
+      onKeyDown: (e) => {
+        if (e.code === 'Digit1') setSelectedSlot(1);
+        if (e.code === 'Digit2') setSelectedSlot(2);
+        if (e.code === 'Digit3') setSelectedSlot(3);
+        if (e.code === 'Digit4') setSelectedSlot(4);
+        if (e.code === 'Digit5') setSelectedSlot(5);
+        if (e.code === 'KeyE') useItem();
+        if (e.code === 'KeyF') handleToggleDoor();
+      },
+    });
+
     apiRef.current = {
       useItem,
       toggleDoor: handleToggleDoor,
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // fallback
-        }
-      },
+      lockPointer: () => look.lockPointer(),
     };
 
-    let isDragging = false;
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (e.button === 2) {
-        handleToggleDoor();
-        return;
-      }
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) useItem();
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
-    };
-    const onMouseUp = () => {
-      isDragging = false;
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0025;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0022, -1.15, 1.15);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'Digit1') setSelectedSlot(1);
-      if (e.code === 'Digit2') setSelectedSlot(2);
-      if (e.code === 'Digit3') setSelectedSlot(3);
-      if (e.code === 'Digit4') setSelectedSlot(4);
-      if (e.code === 'Digit5') setSelectedSlot(5);
-      if (e.code === 'KeyE') useItem();
-      if (e.code === 'KeyF') handleToggleDoor();
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-    };
     const onResize = () => {
       if (!container) return;
       const nw = container.clientWidth || 920;
@@ -279,13 +273,6 @@ export function CaveArenaPage() {
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
     };
-
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -299,26 +286,29 @@ export function CaveArenaPage() {
       atmosphere.update(dt, elapsed, 0.9);
       particles.update(dt);
 
+      let playerLoud = false;
       if (statusRef.current === 'playing') {
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
+        look.update(dt);
 
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const sneaking = Boolean(look.keys['KeyC'] || look.keys['ShiftLeft'] || look.keys['ShiftRight']);
+        smoothCrouch = damp(smoothCrouch, sneaking ? 0.32 : 0, 12, dt);
+
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) wish.add(right);
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) wish.sub(right);
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) wish.add(right);
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) wish.sub(right);
 
-        const moveSpeed = wasInWater ? 3.8 : 5.6;
+        const moveSpeed = wasInWater ? 3.8 : sneaking ? 2.6 : 5.6;
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(moveSpeed);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * 14);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * 14);
+          vel.x = damp(vel.x, wish.x, 14, dt);
+          vel.z = damp(vel.z, wish.z, 14, dt);
         } else {
-          vel.x *= Math.exp(-12 * dt);
-          vel.z *= Math.exp(-12 * dt);
+          vel.x = damp(vel.x, 0, 12, dt);
+          vel.z = damp(vel.z, 0, 12, dt);
         }
 
         const nx = pos.x + vel.x * dt;
@@ -331,7 +321,7 @@ export function CaveArenaPage() {
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
           7.9
@@ -345,10 +335,49 @@ export function CaveArenaPage() {
           }
         }
         wasInWater = phys.inWater;
-        setSubmerged(phys.submerged);
+        if (phys.submerged !== wasSubmerged) {
+          wasSubmerged = phys.submerged;
+          setSubmerged(phys.submerged);
+        }
+
+        const horizSpd = Math.hypot(vel.x, vel.z);
+        playerLoud = !sneaking && horizSpd > 1.2;
+        if (playerLoud) {
+          playerNoiseTimer += dt;
+          if (playerNoiseTimer >= 0.65) {
+            playerNoiseTimer = 0;
+            spawnSonarRing(pos, 0x2dd4bf);
+          }
+        }
       }
 
-      // Smoothly animate Warden (damp-turns toward Snowball vibration or player)
+      // Animate expanding Sculk Sonar Rings
+      for (let i = sonarRings.length - 1; i >= 0; i--) {
+        const sr = sonarRings[i];
+        sr.life += dt;
+        const p = sr.life / sr.maxLife;
+        const sc = 1 + p * 8.5;
+        sr.mesh.scale.set(sc, sc, 1);
+        (sr.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, (1 - p) * 0.85);
+        if (sr.life >= sr.maxLife) {
+          scene.remove(sr.mesh);
+          sr.mesh.geometry.dispose();
+          (sr.mesh.material as THREE.Material).dispose();
+          sonarRings.splice(i, 1);
+        }
+      }
+
+      // Authentic BLIND Warden AI: reacts ONLY to Snowball vibrations, loud footsteps, or close smell!
+      const distPlayerToWarden = pos.distanceTo(wardenPos);
+      if (statusRef.current === 'playing' && distPlayerToWarden < 18) {
+        heartbeatAccum += dt;
+        const beatInterval = distPlayerToWarden < 7 ? 0.52 : 1.05;
+        if (heartbeatAccum >= beatInterval) {
+          heartbeatAccum = 0;
+          soundEngine.playWardenHeartbeat(Math.max(0.25, 1 - distPlayerToWarden / 20));
+        }
+      }
+
       if (distractTimer > 0 && distractTarget) {
         distractTimer -= dt;
         const toD = distractTarget.clone().sub(wardenPos).setY(0);
@@ -358,49 +387,72 @@ export function CaveArenaPage() {
           const wz = wardenPos.z + toD.z * 2.8 * dt;
           if (!arena.isWalkableCollision(wx, wardenPos.y, wardenPos.z)) wardenPos.x = wx;
           if (!arena.isWalkableCollision(wardenPos.x, wardenPos.y, wz)) wardenPos.z = wz;
+          wardenPos.y = damp(wardenPos.y, arena.getFloorHeight(wardenPos.x, wardenPos.y + 0.3, wardenPos.z), 14, dt);
           wardenYaw = dampAngle(wardenYaw, Math.atan2(toD.x, toD.z), 5.0, dt);
         }
         wardenRig.updatePose({ elapsed, walking: 1, action: true });
+      } else if (playerLoud && distPlayerToWarden < 16) {
+        const toP = pos.clone().sub(wardenPos).setY(0);
+        if (toP.length() > 2.2) {
+          toP.normalize();
+          const wx = wardenPos.x + toP.x * 2.3 * dt;
+          const wz = wardenPos.z + toP.z * 2.3 * dt;
+          if (!arena.isWalkableCollision(wx, wardenPos.y, wardenPos.z)) wardenPos.x = wx;
+          if (!arena.isWalkableCollision(wardenPos.x, wardenPos.y, wz)) wardenPos.z = wz;
+          wardenPos.y = damp(wardenPos.y, arena.getFloorHeight(wardenPos.x, wardenPos.y + 0.3, wardenPos.z), 14, dt);
+        }
+        wardenYaw = dampAngle(wardenYaw, Math.atan2(pos.x - wardenPos.x, pos.z - wardenPos.z), 4.2, dt);
+        wardenRig.updatePose({ elapsed, walking: 0.85, action: true });
+      } else if (distPlayerToWarden < 4.5) {
+        // Sniffing close range even if sneaking!
+        wardenYaw = dampAngle(wardenYaw, Math.atan2(pos.x - wardenPos.x, pos.z - wardenPos.z), 2.8, dt);
+        wardenRig.updatePose({ elapsed, walking: 0.15, action: true });
       } else {
-        const toP = pos.clone().sub(wardenPos);
-        wardenYaw = dampAngle(wardenYaw, Math.atan2(toP.x, toP.z), 3.6, dt);
-        wardenRig.updatePose({ elapsed, walking: 0.25, action: false });
+        // Blindly wandering slowly when you stay quiet!
+        wardenYaw = dampAngle(wardenYaw, Math.sin(elapsed * 0.35) * 1.4, 1.4, dt);
+        wardenRig.updatePose({ elapsed, walking: 0.18, action: false });
       }
       wardenRig.root.position.copy(wardenPos);
       wardenRig.root.rotation.y = wardenYaw;
 
-      // Animate Cave Bat fluttering near cavern ceiling & Glow Squid drifting in pool
-      batPos.x = 16.0 + Math.sin(elapsed * 1.9) * 3.2;
-      batPos.y = 4.3 + Math.sin(elapsed * 3.4) * 0.45;
-      batPos.z = 24.5 + Math.cos(elapsed * 1.4) * 2.0;
+      // Animate Cave Bat fluttering smoothly along tangent near cavern ceiling
+      const nextBatX = 16.0 + Math.sin(elapsed * 1.9) * 3.2;
+      const nextBatZ = 24.5 + Math.cos(elapsed * 1.4) * 2.0;
+      batYaw = dampAngle(batYaw, Math.atan2(nextBatX - batPos.x, nextBatZ - batPos.z), 7.5, dt);
+      batPos.set(nextBatX, 4.3 + Math.sin(elapsed * 3.4) * 0.45, nextBatZ);
       batRig.root.position.copy(batPos);
-      batRig.root.rotation.y = elapsed * 1.2;
+      batRig.root.rotation.y = batYaw;
       batRig.updatePose({ elapsed, walking: 1, action: true });
 
       glowSquidPos.y = 1.45 + Math.sin(elapsed * 1.6) * 0.25;
       glowSquidRig.root.position.copy(glowSquidPos);
-      glowSquidRig.root.rotation.y = elapsed * 0.5;
+      glowSquidRig.root.rotation.y = elapsed * 0.45;
       glowSquidRig.updatePose({ elapsed, walking: 1, action: false });
 
-      // Animate Cave Spider scuttling
+      // Smoothly animate Cave Spider scuttling
       spiderPos.z = 21.5 + Math.cos(elapsed * 1.6) * 2.2;
+      spiderPos.y = damp(spiderPos.y, arena.getFloorHeight(spiderPos.x, spiderPos.y + 0.3, spiderPos.z), 14, dt);
+      spiderYaw = dampAngle(spiderYaw, Math.atan2(pos.x - spiderPos.x, pos.z - spiderPos.z), 6.0, dt);
       spiderRig.root.position.copy(spiderPos);
-      spiderRig.root.lookAt(pos.x, 2.0, pos.z);
+      spiderRig.root.rotation.y = spiderYaw;
       spiderRig.updatePose({ elapsed, walking: 1, action: false });
 
-      // Animate Axolotls swimming in the Lush Cave Water Pool!
+      // Smoothly animate Axolotls swimming along their curve inside the Lush Cave Water Pool!
       axolotls.forEach((a) => {
         const ax = a.base.x + Math.sin(elapsed * 1.2 + a.phase) * 1.8;
         const az = a.base.z + Math.cos(elapsed * 1.0 + a.phase) * 1.6;
+        const vx = Math.cos(elapsed * 1.2 + a.phase) * 1.8 * 1.2;
+        const vz = -Math.sin(elapsed * 1.0 + a.phase) * 1.6 * 1.0;
+        a.yaw = dampAngle(a.yaw, Math.atan2(vx, vz), 6.5, dt);
         a.rig.root.position.set(ax, 1.15 + Math.sin(elapsed * 2 + a.phase) * 0.14, az);
-        a.rig.root.rotation.y = elapsed * 0.9 + a.phase;
+        a.rig.root.rotation.y = a.yaw;
         a.rig.updatePose({ elapsed, walking: 1, action: false });
       });
 
-      camera.position.set(pos.x, pos.y + 1.62, pos.z);
+      camera.position.set(pos.x, pos.y + 1.62 - smoothCrouch, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
       renderer.render(scene, camera);
     };
 
@@ -409,14 +461,8 @@ export function CaveArenaPage() {
     return () => {
       cancelAnimationFrame(rafId);
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
+      look.dispose();
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
   }, [runKey, unlockFact]);
@@ -424,24 +470,36 @@ export function CaveArenaPage() {
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#0e242e] border border-[#38bdf8] font-pixel-ui text-[11px] text-[#7dd3fc]">
-              3D UNDERGROUND CAVE · LUSH POOL &amp; DEEP DARK
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="px-2 py-0.5 bg-[#0e242e] border border-[#38bdf8] font-pixel-ui text-[10px] text-[#7dd3fc] shrink-0">
+              3D CAVE · DEEP DARK
             </span>
-            <span className="text-sm sm:text-base text-[#e0f2dc]">{log}</span>
+            <span className="text-xs sm:text-sm text-[#e0f2dc] truncate" title={log}>
+              {log}
+            </span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <Link to="/biomes?b=caves-deep-dark" className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
-              <Compass className="w-3.5 h-3.5 text-[#38bdf8]" /> All Biomes
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <Link to="/biomes?b=caves-deep-dark" className="mc-btn mc-btn-stone px-2 py-1 text-xs">
+              <Compass className="w-3.5 h-3.5 text-[#38bdf8]" /> <span className="hidden sm:inline">Biomes</span>
             </Link>
-            <button onClick={restartCave} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
+            <button onClick={restartCave} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
               <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
-        <div className="relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
           {/* Real Underwater Blue Tint Overlay when sinking in the Lush Cave Water Pool! */}
@@ -494,6 +552,15 @@ export function CaveArenaPage() {
             })}
           </div>
 
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
+
           {status === 'ready' && (
             <div className="absolute inset-0 z-20 bg-[#06070f]/86 backdrop-blur-[3px] flex items-center justify-center p-4">
               <div className="dungeons-card max-w-lg w-full p-6 text-center space-y-4">
@@ -503,7 +570,7 @@ export function CaveArenaPage() {
                 <p className="text-sm sm:text-base text-[#d2e0ed]">
                   Descend into a roofed cavern with Mineshaft beams, a glowing <b>Lush Cave Water Pool</b>{' '}
                   (sink right down &amp; hold <b>SPACE</b> to swim with Axolotls!), a <b>Right-Click Wooden Refuge Door</b>,
-                  and a patrolling <b>Warden</b>, <b>Breeze</b>, &amp; <b>Cave Spider</b>!
+                  and a <b>100% blind Warden</b> (hold <b>C</b> to sneak silently or throw Snowballs!), <b>Cave Spider</b>, <b>Bat</b> &amp; <b>Glow Squid</b>!
                 </p>
                 <button onClick={startCave} className="mc-btn mc-btn-green w-full py-3 text-sm">
                   <Play className="w-4 h-4" /> ENTER 3D CAVE

@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import * as THREE from 'three';
-import { Flame, Play, RotateCcw, BookOpen, Swords, Cat } from 'lucide-react';
+import { Flame, Play, RotateCcw, BookOpen, Swords, Cat, Maximize2, Minimize2 } from 'lucide-react';
 import { Layout } from '../components/Layout';
+import { useGameFullscreen } from '../hooks/useGameFullscreen';
 import { createVillageArena } from '../game/world/villageArena';
 import { stepPlayerVerticalPhysics } from '../game/world/playerPhysics';
+import { createFpsLookController } from '../game/world/fpsControls';
 import { buildVoxelMeshGroup } from '../game/world/voxelMesher';
 import { getVoxelTextures } from '../game/textures/voxelTextures';
 import { createVillagerRig } from '../game/models/villagerRig';
+import { createCatRig } from '../game/models/friendlyRigs';
+import { damp, dampAngle } from '../game/models/smoothMotion';
 import { ParticleSystem3D, createArenaAtmosphere } from '../game/engine/arenaEffects';
 import { soundEngine } from '../game/audio/soundEngine';
 import { useGameStore } from '../store/gameStore';
@@ -16,6 +20,7 @@ type GameStatus = 'ready' | 'playing' | 'won';
 
 export function CreeperPovPage() {
   const mountRef = useRef<HTMLDivElement>(null);
+  const { viewportRef, isFullscreen, toggleFullscreen } = useGameFullscreen();
   const unlockFact = useGameStore((s) => s.unlockFact);
   const unlockAchievement = useGameStore((s) => s.unlockAchievement);
 
@@ -30,7 +35,6 @@ export function CreeperPovPage() {
   const [runKey, setRunKey] = useState(0);
 
   const statusRef = useRef<GameStatus>('ready');
-  const keysRef = useRef<Record<string, boolean>>({});
   const apiRef = useRef<{ lockPointer: () => void; setFuseHeld: (v: boolean) => void }>({
     lockPointer: () => {},
     setFuseHeld: () => {},
@@ -92,98 +96,70 @@ export function CreeperPovPage() {
     // Target strolling in the village square
     const target = createVillagerRig(1.0);
     const targetPos = new THREE.Vector3(15.5, 2.0, 14.0);
+    let targetActorYaw = 0;
     target.root.position.copy(targetPos);
     scene.add(target.root);
 
-    // 2 Prowling Orange Tabby Cats (Creepers are TERRIFIED of Cats!)
-    const makeCat = (x: number, z: number) => {
-      const g = new THREE.Group();
-      const fur = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
-      const white = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.62), fur);
-      body.position.y = 0.28;
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.28), fur);
-      head.position.set(0, 0.38, 0.36);
-      const earL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.06), white);
-      earL.position.set(-0.09, 0.54, 0.34);
-      const earR = earL.clone();
-      earR.position.x = 0.09;
-      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.38), fur);
-      tail.position.set(0, 0.42, -0.4);
-      tail.rotation.x = 0.6;
-      g.add(body, head, earL, earR, tail);
-      g.position.set(x, 2.0, z);
-      scene.add(g);
-      return { mesh: g, baseX: x, baseZ: z };
-    };
-    const cats = [makeCat(11.5, 17.5), makeCat(19.5, 16.5)];
+    // 2 Authentic 3D Prowling Tabby Cats (Creepers are TERRIFIED of Cats!)
+    const cats = [
+      { baseX: 11.5, baseZ: 17.5 },
+      { baseX: 19.5, baseZ: 16.5 },
+    ].map(({ baseX, baseZ }) => {
+      const rig = createCatRig(1.0);
+      rig.root.position.set(baseX, 2.0, baseZ);
+      scene.add(rig.root);
+      return { rig, baseX, baseZ, pos: new THREE.Vector3(baseX, 2.0, baseZ), yaw: 0 };
+    });
 
     const pos = new THREE.Vector3(15.5, 2.0, 26.0);
     const vel = new THREE.Vector3();
     let onGround = true;
-    let targetYaw = 0;
-    let targetPitch = -0.04;
-    let smoothYaw = 0;
-    let smoothPitch = -0.04;
     let fuseHeld = false;
     let fuseVal = 0;
     let hissedThisCharge = false;
     let elapsedTotal = 0;
     let catWarnCd = 0;
+    let wasInWater = false;
+    let smoothFov = 72;
+    let lastSec = -1;
+    let lastFusePct = -1;
+    let lastNearCat = false;
+
+    const handleDoorToggle = () => {
+      const res = arena.toggleNearestDoor(pos, 4.4);
+      if (res === 'opened' || res === 'closed') {
+        soundEngine.playDoorToggle(res === 'opened');
+        setBanner(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
+      }
+    };
+
+    const look = createFpsLookController({
+      domElement: renderer.domElement,
+      initialYaw: 0,
+      initialPitch: -0.04,
+      isPlaying: () => statusRef.current === 'playing',
+      onLeftClick: () => {
+        fuseHeld = true;
+      },
+      onLeftRelease: () => {
+        fuseHeld = false;
+      },
+      onRightClick: handleDoorToggle,
+      onKeyDown: (e) => {
+        if (e.code === 'KeyE') fuseHeld = true;
+      },
+      onKeyUp: (e) => {
+        if (e.code === 'KeyE') fuseHeld = false;
+      },
+    });
 
     apiRef.current = {
-      lockPointer: () => {
-        try {
-          const res = renderer.domElement.requestPointerLock?.() as unknown as Promise<void> | undefined;
-          if (res && typeof res.catch === 'function') res.catch(() => {});
-        } catch {
-          // fallback
-        }
-      },
+      lockPointer: look.lockPointer,
       setFuseHeld: (v: boolean) => {
         fuseHeld = v;
       },
     };
 
-    let isDragging = false;
-    let wasInWater = false;
-    const onContextMenu = (e: MouseEvent) => e.preventDefault();
-    const onMouseDown = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (e.button === 2) {
-        const res = arena.toggleNearestDoor(pos, 4.4);
-        if (res === 'opened' || res === 'closed') {
-          soundEngine.playDoorToggle(res === 'opened');
-          setBanner(res === 'opened' ? '🚪 Right-Click: Opened Wooden Door!' : '🚪 Right-Click: Closed Wooden Door!');
-        }
-        return;
-      }
-      if (document.pointerLockElement === renderer.domElement) {
-        if (e.button === 0) fuseHeld = true;
-      } else {
-        isDragging = true;
-        apiRef.current.lockPointer();
-      }
-    };
-    const onMouseUp = () => {
-      isDragging = false;
-      fuseHeld = false;
-    };
-    const onMouseMove = (e: MouseEvent) => {
-      if (statusRef.current !== 'playing') return;
-      if (document.pointerLockElement === renderer.domElement || isDragging) {
-        targetYaw -= e.movementX * 0.0025;
-        targetPitch = THREE.MathUtils.clamp(targetPitch - e.movementY * 0.0022, -1.15, 1.15);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = true;
-      if (e.code === 'KeyE') fuseHeld = true;
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
-      if (e.code === 'KeyE') fuseHeld = false;
-    };
     const onResize = () => {
       if (!container) return;
       const nw = container.clientWidth || 920;
@@ -192,13 +168,6 @@ export function CreeperPovPage() {
       camera.updateProjectionMatrix();
       renderer.setSize(nw, nh);
     };
-
-    renderer.domElement.addEventListener('contextmenu', onContextMenu);
-    renderer.domElement.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
     window.addEventListener('resize', onResize);
 
     const clock = new THREE.Clock();
@@ -209,47 +178,58 @@ export function CreeperPovPage() {
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
+      look.update(dt);
       atmosphere.update(dt, elapsed, 0.65);
       particles.update(dt);
 
       if (statusRef.current === 'playing') {
         elapsedTotal += dt;
-        setElapsedSec(Math.floor(elapsedTotal));
-        smoothYaw += (targetYaw - smoothYaw) * Math.min(1, dt * 24);
-        smoothPitch += (targetPitch - smoothPitch) * Math.min(1, dt * 24);
+        const curSec = Math.floor(elapsedTotal);
+        if (curSec !== lastSec) {
+          lastSec = curSec;
+          setElapsedSec(curSec);
+        }
 
-        const forward = new THREE.Vector3(-Math.sin(smoothYaw), 0, -Math.cos(smoothYaw));
-        const right = new THREE.Vector3(Math.cos(smoothYaw), 0, -Math.sin(smoothYaw));
+        const forward = new THREE.Vector3(-Math.sin(look.smoothYaw), 0, -Math.cos(look.smoothYaw));
+        const right = new THREE.Vector3(Math.cos(look.smoothYaw), 0, -Math.sin(look.smoothYaw));
         const wish = new THREE.Vector3();
-        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) wish.add(forward);
-        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) wish.sub(forward);
-        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) wish.add(right);
-        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) wish.sub(right);
+        if (look.keys['KeyW'] || look.keys['ArrowUp']) wish.add(forward);
+        if (look.keys['KeyS'] || look.keys['ArrowDown']) wish.sub(forward);
+        if (look.keys['KeyD'] || look.keys['ArrowRight']) wish.add(right);
+        if (look.keys['KeyA'] || look.keys['ArrowLeft']) wish.sub(right);
 
-        const sneaking = Boolean(keysRef.current['ShiftLeft']);
+        const sneaking = Boolean(look.keys['ShiftLeft'] || look.keys['ShiftRight']);
         const speed = fuseHeld ? 2.2 : sneaking ? 3.0 : 4.9;
         if (wish.lengthSq() > 0) {
           wish.normalize().multiplyScalar(speed);
-          vel.x += (wish.x - vel.x) * Math.min(1, dt * 14);
-          vel.z += (wish.z - vel.z) * Math.min(1, dt * 14);
+          vel.x = damp(vel.x, wish.x, 14, dt);
+          vel.z = damp(vel.z, wish.z, 14, dt);
         } else {
           vel.x *= Math.exp(-12 * dt);
           vel.z *= Math.exp(-12 * dt);
         }
 
-        // Cats patrol & push Creepers away in fear!
+        // Authentic 3D Cats patrol smoothly & push Creepers away in fear!
         let nearCat = false;
         cats.forEach((c, idx) => {
-          const cx = c.baseX + Math.sin(elapsed * 1.1 + idx * 2) * 2.4;
-          const cz = c.baseZ + Math.cos(elapsed * 0.9 + idx * 2) * 1.8;
-          c.mesh.position.set(cx, 2.0, cz);
-          c.mesh.lookAt(pos.x, 2.0, pos.z);
-          const distCat = pos.distanceTo(c.mesh.position);
+          const cx = c.baseX + Math.sin(elapsed * 1.05 + idx * 2) * 2.4;
+          const cz = c.baseZ + Math.cos(elapsed * 0.85 + idx * 2) * 1.8;
+          const dx = cx - c.pos.x;
+          const dz = cz - c.pos.z;
+          c.pos.set(cx, 2.0, cz);
+          if (Math.hypot(dx, dz) > 0.002) {
+            c.yaw = dampAngle(c.yaw, Math.atan2(dx, dz), 6.5, dt);
+          }
+          c.rig.root.position.copy(c.pos);
+          c.rig.root.rotation.y = c.yaw;
+          c.rig.updatePose({ elapsed, walking: 0.9 });
+
+          const distCat = pos.distanceTo(c.pos);
           if (distCat < 3.6) {
             nearCat = true;
-            const repel = pos.clone().sub(c.mesh.position).setY(0).normalize();
-            vel.x += repel.x * dt * 28;
-            vel.z += repel.z * dt * 28;
+            const repel = pos.clone().sub(c.pos).setY(0).normalize();
+            vel.x += repel.x * dt * 26;
+            vel.z += repel.z * dt * 26;
             if (catWarnCd <= 0) {
               catWarnCd = 1.6;
               soundEngine.playCatMeow();
@@ -259,19 +239,24 @@ export function CreeperPovPage() {
           }
         });
         if (catWarnCd > 0) catWarnCd -= dt;
-        setScaredByCat(nearCat);
+        if (nearCat !== lastNearCat) {
+          lastNearCat = nearCat;
+          setScaredByCat(nearCat);
+        }
 
         const nx = pos.x + vel.x * dt;
         if (!arena.isWalkableCollision(nx, pos.y, pos.z)) pos.x = nx;
+        else vel.x = 0;
         const nz = pos.z + vel.z * dt;
         if (!arena.isWalkableCollision(pos.x, pos.y, nz)) pos.z = nz;
+        else vel.z = 0;
 
         const phys = stepPlayerVerticalPhysics(
           arena,
           pos,
           vel,
           dt,
-          Boolean(keysRef.current['Space']),
+          Boolean(look.keys['Space']),
           onGround,
           wasInWater,
           7.8
@@ -279,9 +264,18 @@ export function CreeperPovPage() {
         onGround = phys.onGround;
         wasInWater = phys.inWater;
 
-        // Target strolls slowly
-        targetPos.set(15.5 + Math.sin(elapsed * 0.7) * 2.8, 2.0, 14.0 + Math.cos(elapsed * 0.5) * 1.6);
+        // Target strolls smoothly with real walking animation & damped facing!
+        const nextTx = 15.5 + Math.sin(elapsed * 0.65) * 2.8;
+        const nextTz = 14.0 + Math.cos(elapsed * 0.5) * 1.6;
+        const tdx = nextTx - targetPos.x;
+        const tdz = nextTz - targetPos.z;
+        targetPos.set(nextTx, 2.0, nextTz);
+        if (Math.hypot(tdx, tdz) > 0.002) {
+          targetActorYaw = dampAngle(targetActorYaw, Math.atan2(tdx, tdz), 6.0, dt);
+        }
         target.root.position.copy(targetPos);
+        target.root.rotation.y = targetActorYaw;
+        target.updatePose({ elapsed, walking: 0.75 });
 
         // Creeper 1.5s Swelling Fuse!
         const distTarget = pos.distanceTo(targetPos);
@@ -314,17 +308,25 @@ export function CreeperPovPage() {
           fuseVal = Math.max(0, fuseVal - dt * 1.4);
           if (fuseVal <= 0.05) hissedThisCharge = false;
         }
-        setFusePct(Math.round(fuseVal * 100));
+        const pct = Math.round(fuseVal * 100);
+        if (pct !== lastFusePct) {
+          lastFusePct = pct;
+          setFusePct(pct);
+        }
       }
 
-      // Creeper eye height = 1.5m + swelling camera shake!
-      const shake = fuseVal > 0 ? (Math.random() - 0.5) * 0.14 * fuseVal : 0;
-      camera.position.set(pos.x + shake, pos.y + 1.5 + shake, pos.z);
+      // Creeper eye height = 1.5m + smooth swelling camera shake & FOV!
+      const shake = fuseVal > 0 ? Math.sin(elapsed * 55) * 0.07 * fuseVal : 0;
+      camera.position.set(pos.x + shake, pos.y + 1.5 + shake * 0.5, pos.z);
       camera.rotation.order = 'YXZ';
-      camera.rotation.y = smoothYaw;
-      camera.rotation.x = smoothPitch;
-      camera.fov = 72 + fuseVal * 14;
-      camera.updateProjectionMatrix();
+      camera.rotation.y = look.smoothYaw;
+      camera.rotation.x = look.smoothPitch;
+      const targetFov = 72 + fuseVal * 14;
+      smoothFov = damp(smoothFov, targetFov, 12, dt);
+      if (Math.abs(camera.fov - smoothFov) > 0.05) {
+        camera.fov = smoothFov;
+        camera.updateProjectionMatrix();
+      }
 
       renderer.render(scene, camera);
     };
@@ -333,15 +335,9 @@ export function CreeperPovPage() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      look.dispose();
       particles.dispose();
-      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
-      renderer.domElement.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);
-      if (document.pointerLockElement === renderer.domElement) document.exitPointerLock();
       renderer.dispose();
     };
   }, [runKey, unlockAchievement, unlockFact]);
@@ -349,19 +345,33 @@ export function CreeperPovPage() {
   return (
     <Layout fullBleed>
       <div className="relative flex-1 flex flex-col max-w-6xl w-full mx-auto px-3 py-3 gap-2.5">
-        <div className="dungeons-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <span className="px-2 py-0.5 bg-[#1b3d1e] border border-[#4ade80] font-pixel-ui text-[11px] text-[#bbf7d0]">
+        <div className="dungeons-card px-3 h-[46px] min-h-[46px] max-h-[46px] shrink-0 overflow-hidden flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <span className="px-2 py-0.5 bg-[#1b3d1e] border border-[#4ade80] font-pixel-ui text-[10px] text-[#bbf7d0] shrink-0">
               CREEPER POV · SILENT FUSE
             </span>
-            <span className="text-sm sm:text-base text-[#e0f2dc]">{banner}</span>
+            <span className="text-xs sm:text-sm text-[#e0f2dc] truncate" title={banner}>
+              {banner}
+            </span>
           </div>
-          <button onClick={restartGame} className="mc-btn mc-btn-stone px-2.5 py-1 text-xs">
-            <RotateCcw className="w-3.5 h-3.5" /> Reset
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button onClick={toggleFullscreen} className="mc-btn mc-btn-stone px-2 py-1 text-xs" title="Toggle Fullscreen">
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+            <button onClick={restartGame} className="mc-btn mc-btn-stone px-2 py-1 text-xs">
+              <RotateCcw className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Reset</span>
+            </button>
+          </div>
         </div>
 
-        <div className="relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden">
+        <div
+          ref={viewportRef}
+          className={
+            isFullscreen
+              ? 'relative w-screen h-screen bg-[#060812] overflow-hidden'
+              : 'relative w-full h-[66vh] min-h-[450px] mc-panel p-1 overflow-hidden'
+          }
+        >
           <div ref={mountRef} className="w-full h-full cursor-crosshair select-none" />
 
           {boomFlash && <div className="pointer-events-none absolute inset-0 bg-white/85" />}
@@ -401,6 +411,15 @@ export function CreeperPovPage() {
               <Flame className="w-4 h-4" /> HOLD [E] TO SWELL &amp; EXPLODE
             </button>
           </div>
+
+          <button
+            onClick={toggleFullscreen}
+            className="absolute bottom-3 right-3 z-20 mc-btn mc-btn-stone px-2.5 py-1.5 text-[10px]"
+            title="Toggle Fullscreen"
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{isFullscreen ? 'Exit' : 'Full'}</span>
+          </button>
 
           {status !== 'playing' && (
             <div className="absolute inset-0 z-20 bg-[#06070f]/84 backdrop-blur-[3px] flex items-center justify-center p-4">

@@ -656,6 +656,97 @@ class SoundEngine {
     src.connect(filt).connect(g).connect(ctx.destination);
     src.start(now);
   }
+
+  public playWardenHeartbeat(intensity = 1.0) {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const vol = Math.min(0.32, 0.16 + intensity * 0.12);
+    [0, 0.16].forEach((offset, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      const t = now + offset;
+      osc.frequency.setValueAtTime(idx === 0 ? 74 : 58, t);
+      osc.frequency.exponentialRampToValueAtTime(28, t + 0.14);
+      g.gain.setValueAtTime(vol * (idx === 0 ? 1.0 : 0.78), t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    });
+  }
+
+  public playSonicBoom() {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const sub = ctx.createOscillator();
+    const sg = ctx.createGain();
+    sub.type = 'sawtooth';
+    sub.frequency.setValueAtTime(220, now);
+    sub.frequency.exponentialRampToValueAtTime(34, now + 0.55);
+    sg.gain.setValueAtTime(0.28, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+    sub.connect(sg).connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.65);
+
+    const ring = ctx.createOscillator();
+    const filt = ctx.createBiquadFilter();
+    const rg = ctx.createGain();
+    ring.type = 'triangle';
+    ring.frequency.setValueAtTime(980, now);
+    ring.frequency.exponentialRampToValueAtTime(190, now + 0.5);
+    filt.type = 'bandpass';
+    filt.frequency.value = 620;
+    filt.Q.value = 5.0;
+    rg.gain.setValueAtTime(0.22, now);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+    ring.connect(filt).connect(rg).connect(ctx.destination);
+    ring.start(now);
+    ring.stop(now + 0.55);
+  }
+
+  public playWindCharge() {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const len = Math.floor(ctx.sampleRate * 0.28);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.setValueAtTime(500, now);
+    filt.frequency.exponentialRampToValueAtTime(2200, now + 0.25);
+    filt.Q.value = 2.0;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.24, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    src.connect(filt).connect(g).connect(ctx.destination);
+    src.start(now);
+  }
+
+  public playLaserCharge() {
+    const ctx = this.getCtx();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(1120, now + 0.35);
+    g.gain.setValueAtTime(0.12, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(g).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.4);
+  }
 }
 
 export const soundEngine = new SoundEngine();
